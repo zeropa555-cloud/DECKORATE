@@ -27,8 +27,8 @@ public class KartSpawner : MonoBehaviour
 
         Vector2 sapma = Random.insideUnitCircle * 0.8f;
         var kart = Instantiate(kartPrefab, konum + new Vector3(sapma.x, 2.5f, sapma.y), Quaternion.identity);
-        kart.GetComponent<Kart>().renk.Value = renk;
         kart.Spawn(true);
+        kart.GetComponent<Kart>().renk.Value = renk; // Spawn'dan sonra yaz (yoksa Unity uyarı veriyor)
     }
 
     void Update()
@@ -60,8 +60,8 @@ public class KartSpawner : MonoBehaviour
             Random.Range(-alan.y / 2f, alan.y / 2f));
 
         var kart = Instantiate(kartPrefab, konum, Quaternion.identity);
-        kart.GetComponent<Kart>().renk.Value = renk;
         kart.Spawn(true);
+        kart.GetComponent<Kart>().renk.Value = renk; // Spawn'dan sonra yaz (yoksa Unity uyarı veriyor)
         kartlar.Add(kart);
     }
 }

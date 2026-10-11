@@ -99,6 +99,7 @@ public class OyuncuEtkilesim : NetworkBehaviour
 
         Vector3 yon = Yatay(hedef.transform.position - transform.position);
         hedef.ItildinRpc(yon * itmeGucu, itmeSersemlik);
+        OyunDurumu.HerkeseCal(OyunSesi.Tur.It, hedef.transform.position);
     }
 
     [Rpc(SendTo.Server)]
@@ -112,12 +113,14 @@ public class OyuncuEtkilesim : NetworkBehaviour
         hedef.tutan.Value = NetworkObjectId;
         tuttugum.Value = hedef.NetworkObjectId;
         tutmaBitis = Time.time + maxTutmaSuresi;
+        OyunDurumu.HerkeseCal(OyunSesi.Tur.Tut, hedef.transform.position);
     }
 
     [Rpc(SendTo.Server)]
     void FirlatRpc()
     {
         if (!TutuyorMu) return;
+        OyunDurumu.HerkeseCal(OyunSesi.Tur.Firlat, transform.position);
         Birak(Yatay(transform.forward) * firlatmaGucu, firlatmaSersemlik, true);
     }
 
@@ -141,6 +144,7 @@ public class OyuncuEtkilesim : NetworkBehaviour
 
         envanter.altinKart.Value--;
         KartSpawner.Instance?.KartBirak(transform.position, Renkler.ALTIN);
+        OyunDurumu.HerkeseCal(OyunSesi.Tur.AltinSacil, transform.position);
     }
 
     // Sahibi çağırır: haritadan düştüm
@@ -155,6 +159,7 @@ public class OyuncuEtkilesim : NetworkBehaviour
 
         int adet = Mathf.Min(envanter.altinKart.Value, 5);
         envanter.altinKart.Value = 0;
+        OyunDurumu.HerkeseCal(OyunSesi.Tur.AltinSacil, Vector3.zero); // altınlar arenanın ortasına saçılıyor
 
         for (int i = 0; i < adet; i++)
         {
@@ -162,6 +167,10 @@ public class OyuncuEtkilesim : NetworkBehaviour
             KartSpawner.Instance?.KartBirak(nokta, Renkler.ALTIN);
         }
     }
+
+    // Sahibi çağırır: kenardan uçtum, düşmeye başladım -> herkes ıslığı duysun
+    [Rpc(SendTo.Server)]
+    public void DusmeBasladiRpc() => OyunDurumu.HerkeseCal(OyunSesi.Tur.Dusme, transform.position);
 
     // Sunucudan, itilen oyuncunun sahibine gider (hareketi o kontrol ediyor)
     [Rpc(SendTo.Owner)]
@@ -217,20 +226,5 @@ public class OyuncuEtkilesim : NetworkBehaviour
     {
         v.y = 0f;
         return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.forward;
-    }
-
-    // ---------------- Test arayüzü ----------------
-    GUIStyle stil;
-    void OnGUI()
-    {
-        if (!IsOwner || !OyunDurumu.Oynaniyor) return;
-        stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26, richText = true };
-
-        string yazi = Tutuluyor ? $"<color=#f66><b>{Dil.T("tutuldun")}</b></color>"
-                    : TutuyorMu ? $"<color=#fd5><b>{Dil.T("firlat")}</b></color>  {Dil.T("birini_tutuyorsun")}"
-                    : hareket != null && hareket.Sersem ? $"<color=#aaa>{Dil.T("sersemledin")}</color>"
-                    : Dil.T("it_tut");
-
-        GUI.Label(new Rect(20, 110, 900, 40), yazi, stil);
     }
 }

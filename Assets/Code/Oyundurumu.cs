@@ -36,9 +36,37 @@ public class OyunDurumu : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         if (IsServer) mod.Value = ModAyari.Secili; // host'un menüde seçtiği mod
+
+        // Oyun içi arayüz (skor çubuğu, kartlar, aksiyon tuşları) kendiliğinden oluşsun
+        if (FindFirstObjectByType<OyunHUD>() == null)
+            new GameObject("OyunHUD").AddComponent<OyunHUD>();
         asama.OnValueChanged += AsamaDegisti;
+        kalan.OnValueChanged += KalanDegisti;
     }
-    public override void OnNetworkDespawn() => asama.OnValueChanged -= AsamaDegisti;
+
+    public override void OnNetworkDespawn()
+    {
+        asama.OnValueChanged -= AsamaDegisti;
+        kalan.OnValueChanged -= KalanDegisti;
+    }
+
+    // ---------------- Sesler ----------------
+    // Sunucu çağırır: olayın sesini herkese çaldırır (kart toplama, itme, fırlatma...)
+    public static void HerkeseCal(OyunSesi.Tur tur, Vector3 konum)
+    {
+        if (Instance != null && Instance.IsServer && Instance.IsSpawned)
+            Instance.SesRpc((byte)tur, konum);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    void SesRpc(byte tur, Vector3 konum) => OyunSesi.Cal((OyunSesi.Tur)tur, konum);
+
+    // Geri sayımda her saniye bip
+    void KalanDegisti(int eski, int yeni)
+    {
+        if (asama.Value == OyunAsamasi.GeriSayim && yeni > 0 && yeni < eski)
+            OyunSesi.Cal(OyunSesi.Tur.Bip);
+    }
 
     public override void OnDestroy()
     {
@@ -48,6 +76,12 @@ public class OyunDurumu : NetworkBehaviour
 
     void AsamaDegisti(OyunAsamasi eski, OyunAsamasi yeni)
     {
+        // Aşama sesleri (herkeste kendiliğinden çalar)
+        if (yeni == OyunAsamasi.GeriSayim) OyunSesi.Cal(OyunSesi.Tur.Bip);                     // "3"
+        else if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.GeriSayim) OyunSesi.Cal(OyunSesi.Tur.Basla);
+        else if (yeni == OyunAsamasi.Durduruldu) ArayuzSesi.Cal(ArayuzSesi.Tur.Ac);
+        else if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.Durduruldu) ArayuzSesi.Cal(ArayuzSesi.Tur.Kapa);
+
         // Sadece maç başında "BAŞLA!" yaz, duraklatmadan dönünce yazma
         if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.GeriSayim)
         {

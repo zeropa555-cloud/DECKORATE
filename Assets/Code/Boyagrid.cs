@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -56,8 +57,65 @@ public class BoyaGrid : NetworkBehaviour
 
             var r = karo.GetComponent<Renderer>();
             r.sharedMaterial = materyal;
-            r.material.color = Renkler.Al(Renkler.BOS);
             karolar[x + z * genislik] = r;
+            KaroyuBoya(x + z * genislik, Renkler.BOS, false);
+        }
+
+        ZeminVeKenarOlustur(materyal);
+    }
+
+    // Arenanın altında koyu bir taban ve etrafında beyaz kenarlık (tahta oyun gibi görünsün)
+    void ZeminVeKenarOlustur(Material materyal)
+    {
+        float w = genislik * hucreBoyutu, h = yukseklik * hucreBoyutu;
+
+        Parca("Taban", new Vector3(0, -0.45f, 0), new Vector3(w + 1.4f, 0.5f, h + 1.4f), new Color(0.16f, 0.19f, 0.33f));
+
+        var kenarRengi = new Color(0.95f, 0.96f, 1f);
+        float k = 0.5f, y = -0.08f, ky = 0.3f;
+        Parca("KenarSol", new Vector3(-(w + k) / 2f, y, 0), new Vector3(k, ky, h + 2 * k), kenarRengi);
+        Parca("KenarSag", new Vector3((w + k) / 2f, y, 0), new Vector3(k, ky, h + 2 * k), kenarRengi);
+        Parca("KenarAlt", new Vector3(0, y, -(h + k) / 2f), new Vector3(w, ky, k), kenarRengi);
+        Parca("KenarUst", new Vector3(0, y, (h + k) / 2f), new Vector3(w, ky, k), kenarRengi);
+
+        void Parca(string ad, Vector3 konum, Vector3 olcek, Color renk)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(go.GetComponent<Collider>());
+            go.name = ad;
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = konum;
+            go.transform.localScale = olcek;
+            var rend = go.GetComponent<Renderer>();
+            rend.sharedMaterial = materyal;
+            rend.material.color = renk;
+        }
+    }
+
+    // ---------------- Boyanınca karonun "zıplama" animasyonu ----------------
+    float[] zipla;                       // her karonun kalan zıplama süresi
+    readonly List<int> ziplayanlar = new List<int>();
+    const float ZIPLAMA_SURESI = 0.3f;
+
+    void Update()
+    {
+        for (int n = ziplayanlar.Count - 1; n >= 0; n--)
+        {
+            int i = ziplayanlar[n];
+            zipla[i] -= Time.deltaTime;
+            float t = Mathf.Clamp01(1f - zipla[i] / ZIPLAMA_SURESI);
+            float yukseklik = 0.2f * (1f + 2.2f * Mathf.Sin(t * Mathf.PI) * (1f - t * 0.3f));
+
+            var tr = karolar[i].transform;
+            var sc = tr.localScale; sc.y = yukseklik; tr.localScale = sc;
+            var p = tr.localPosition; p.y = -0.2f + yukseklik / 2f; tr.localPosition = p;
+
+            if (zipla[i] <= 0f)
+            {
+                sc.y = 0.2f; tr.localScale = sc;
+                p.y = -0.1f; tr.localPosition = p;
+                ziplayanlar.RemoveAt(n);
+            }
         }
     }
 
@@ -70,7 +128,7 @@ public class BoyaGrid : NetworkBehaviour
             for (int i = 0; i < karolar.Length; i++) hucreler.Add(Renkler.BOS);
 
         hucreler.OnListChanged += Degisti;
-        TumunuYenile(); // sonradan katılan herkes mevcut boyayı görsün
+        TumunuYenile(); // sonradan katılan herkes mevcut boyayı görsün (zıplamadan)
     }
 
     public override void OnNetworkDespawn()
@@ -82,7 +140,7 @@ public class BoyaGrid : NetworkBehaviour
     {
         if (e.Type == NetworkListEvent<byte>.EventType.Value ||
             e.Type == NetworkListEvent<byte>.EventType.Add)
-            KaroyuBoya(e.Index, e.Value);
+            KaroyuBoya(e.Index, e.Value, e.Type == NetworkListEvent<byte>.EventType.Value);
         else
             TumunuYenile();
     }
@@ -90,13 +148,25 @@ public class BoyaGrid : NetworkBehaviour
     void TumunuYenile()
     {
         for (int i = 0; i < hucreler.Count && i < karolar.Length; i++)
-            KaroyuBoya(i, hucreler[i]);
+            KaroyuBoya(i, hucreler[i], false);
     }
 
-    void KaroyuBoya(int i, byte renk)
+    void KaroyuBoya(int i, byte renk, bool ziplat)
     {
-        if (i >= 0 && i < karolar.Length)
-            karolar[i].material.color = Renkler.Al(renk);
+        if (i < 0 || i >= karolar.Length) return;
+
+        // Dama tahtası etkisi: her ikinci karo bir tık koyu
+        int x = i % genislik, z = i / genislik;
+        Color c = Renkler.Al(renk);
+        if ((x + z) % 2 == 1) c = new Color(c.r * 0.9f, c.g * 0.9f, c.b * 0.9f, 1f);
+        karolar[i].material.color = c;
+
+        if (ziplat && renk != Renkler.BOS)
+        {
+            zipla ??= new float[karolar.Length];
+            if (zipla[i] <= 0f) ziplayanlar.Add(i);
+            zipla[i] = ZIPLAMA_SURESI;
+        }
     }
 
     // SADECE SUNUCU çağırır: merkezin etrafındaki karoları boyar
@@ -128,21 +198,5 @@ public class BoyaGrid : NetworkBehaviour
         for (int i = 0; i < hucreler.Count; i++)
             if (hucreler[i] == renk) n++;
         return n;
-    }
-
-    // Test için sağ üstte yüzdeleri göster
-    GUIStyle stil;
-    void OnGUI()
-    {
-        if (!IsSpawned || !OyunDurumu.Oynaniyor) return;
-        stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26, alignment = TextAnchor.UpperRight };
-
-        string yazi = "";
-        for (byte r = 1; r <= 4; r++)
-        {
-            int n = Say(r);
-            if (n > 0) yazi += $"{Renkler.Isim(r)}: {Dil.Yuzde(n * 100 / karolar.Length)}\n";
-        }
-        GUI.Label(new Rect(Screen.width - 420, 20, 400, 200), yazi, stil);
     }
 }

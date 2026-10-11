@@ -36,7 +36,19 @@ public class OyuncuHareket : NetworkBehaviour
         // Karakterin rengini artık OyuncuLobi veriyor (2v2'de takım rengi)
         etkilesim = GetComponent<OyuncuEtkilesim>();
         netTransform = GetComponent<NetworkTransform>();
-        if (IsOwner) kamera = Camera.main;
+        if (IsOwner)
+        {
+            kamera = Camera.main;
+            if (kamera != null)
+            {
+                // Arka plan: menüyle aynı koyu lacivert (gri boşluk görünmesin)
+                kamera.clearFlags = CameraClearFlags.SolidColor;
+                kamera.backgroundColor = new Color(0.09f, 0.11f, 0.22f);
+                kamera.transform.position = transform.position + kameraOfset;
+                kamera.transform.LookAt(transform.position);
+            }
+            BenimHalkamiOlustur();
+        }
     }
 
     // OyuncuEtkilesim çağırır: itildim ya da fırlatıldım
@@ -111,6 +123,7 @@ public class OyuncuHareket : NetworkBehaviour
             if (RakipEtkisinde)
             {
                 havada = true; // rakip yüzünden kenardan çıktım: düş!
+                etkilesim?.DusmeBasladiRpc(); // düşme ıslığı
             }
             else
             {
@@ -157,13 +170,36 @@ public class OyuncuHareket : NetworkBehaviour
         else transform.position = dogma;
     }
 
+    Vector3 kameraHiz;
+
     void LateUpdate()
     {
         if (!IsOwner || kamera == null) return;
         Vector3 hedef = transform.position;
         hedef.y = Mathf.Max(hedef.y, 0f); // düşerken kamera aşağı inmesin, düşüşü izle
-        kamera.transform.position = hedef + kameraOfset;
-        kamera.transform.LookAt(transform.position);
+
+        // Kamera yumuşakça takip etsin (sert yapışmasın)
+        kamera.transform.position = Vector3.SmoothDamp(kamera.transform.position, hedef + kameraOfset,
+                                                       ref kameraHiz, 0.12f);
+        kamera.transform.rotation = Quaternion.LookRotation(-kameraOfset.normalized + Vector3.up * 0.05f);
+    }
+
+    // Kendi karakterinin altında beyaz bir halka: kalabalıkta kendini hemen bul
+    void BenimHalkamiOlustur()
+    {
+        var govde = GetComponentInChildren<Renderer>();
+        var halka = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(halka.GetComponent<Collider>());
+        halka.name = "BenimHalkam";
+        halka.transform.SetParent(transform, false);
+        halka.transform.localPosition = new Vector3(0f, -0.97f, 0f);
+        halka.transform.localScale = new Vector3(1.6f, 0.01f, 1.6f);
+
+        var r = halka.GetComponent<Renderer>();
+        if (govde != null) r.sharedMaterial = govde.sharedMaterial; // aynı shader, build'de mor çıkmasın
+        r.material.color = new Color(1f, 1f, 1f, 1f);
+        r.material.EnableKeyword("_EMISSION");
+        r.material.SetColor("_EmissionColor", new Color(0.6f, 0.6f, 0.6f));
     }
 
     // ---------------- Test arayüzü ----------------

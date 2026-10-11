@@ -25,7 +25,7 @@ public class OyunYonetici : MonoBehaviour
             return;
         }
 
-        if (bilgiText != null) bilgiText.text = Dil.T("esc_ipucu");
+        if (bilgiText != null) bilgiText.text = ""; // ESC ipucu artık OyunHUD'da (sağ üst)
         nm.OnClientDisconnectCallback += Koptu;
     }
 

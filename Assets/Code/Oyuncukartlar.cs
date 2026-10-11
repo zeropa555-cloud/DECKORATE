@@ -47,23 +47,14 @@ public class OyuncuKartlar : NetworkBehaviour
             if (altinKart.Value <= 0) return;
             altinKart.Value--;
             grid.Boya(transform.position, 2, Renk);
+            OyunDurumu.HerkeseCal(OyunSesi.Tur.AltinBoya, transform.position);
         }
         else
         {
             if (normalKart.Value <= 0) return;
             normalKart.Value--;
             grid.Boya(transform.position, 1, Renk);
+            OyunDurumu.HerkeseCal(OyunSesi.Tur.Boya, transform.position);
         }
-    }
-
-    // Test için sol üstte kendi kartlarını göster
-    GUIStyle stil;
-    void OnGUI()
-    {
-        if (!IsOwner || !OyunDurumu.Oynaniyor) return;
-        stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26 };
-        GUI.Label(new Rect(20, 70, 900, 40),
-            Dil.T("kart_bilgi", Renkler.Isim(Renk), normalKart.Value, altinKart.Value),
-            stil);
     }
 }
