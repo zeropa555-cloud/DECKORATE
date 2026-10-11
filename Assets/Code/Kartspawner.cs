@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+
+// DECKORATE - Gökten kart yağdırır (sadece host/sunucu çalıştırır)
+public class KartSpawner : MonoBehaviour
+{
+    [SerializeField] NetworkObject kartPrefab;
+    [SerializeField] Vector2 alan = new Vector2(18f, 28f); // arenanın içi (x, z)
+    [SerializeField] float dusmeYuksekligi = 15f;
+    [SerializeField] float aralik = 0.8f;                  // kaç saniyede bir kart
+    [SerializeField, Range(0f, 1f)] float altinSansi = 0.15f;
+    [SerializeField] int maxKart = 40;
+
+    float sayac;
+    readonly List<NetworkObject> kartlar = new List<NetworkObject>();
+
+    void Update()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsServer) return;
+
+        sayac += Time.deltaTime;
+        if (sayac < aralik) return;
+        sayac = 0f;
+
+        kartlar.RemoveAll(k => k == null || !k.IsSpawned);
+        if (kartlar.Count >= maxKart) return;
+
+        var oyuncular = nm.ConnectedClientsIds;
+        if (oyuncular.Count == 0) return;
+
+        // Altın mı, yoksa bağlı oyunculardan birinin rengi mi?
+        byte renk = Random.value < altinSansi
+            ? Renkler.ALTIN
+            : Renkler.OyuncuRengi(oyuncular[Random.Range(0, oyuncular.Count)]);
+
+        Vector3 konum = transform.position + new Vector3(
+            Random.Range(-alan.x / 2f, alan.x / 2f),
+            dusmeYuksekligi,
+            Random.Range(-alan.y / 2f, alan.y / 2f));
+
+        var kart = Instantiate(kartPrefab, konum, Quaternion.identity);
+        kart.GetComponent<Kart>().renk.Value = renk;
+        kart.Spawn(true);
+        kartlar.Add(kart);
+    }
+}
