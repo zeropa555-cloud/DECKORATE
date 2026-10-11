@@ -43,6 +43,7 @@ public class AyarlarMenusu : MonoBehaviour
     // ---------------- Butonlardan çağrılanlar ----------------
     public void Ac()
     {
+        ArayuzSesi.Cal(ArayuzSesi.Tur.Ac);
         gameObject.SetActive(true);
         CozunurlukleriHazirla();
         tamEkran = Screen.fullScreenMode != FullScreenMode.Windowed;
@@ -55,6 +56,7 @@ public class AyarlarMenusu : MonoBehaviour
 
     public void Kapat()
     {
+        ArayuzSesi.Cal(ArayuzSesi.Tur.Kapa);
         Ayarlar.Kaydet();
         gameObject.SetActive(false);
     }

@@ -9,7 +9,11 @@ public class OyuncuKartlar : NetworkBehaviour
     public NetworkVariable<int> normalKart = new NetworkVariable<int>(0);
     public NetworkVariable<int> altinKart = new NetworkVariable<int>(0);
 
-    public byte Renk => Renkler.OyuncuRengi(OwnerClientId);
+    OyuncuLobi lobi;
+    void Awake() => lobi = GetComponent<OyuncuLobi>();
+
+    // 2v2'de takım rengi: takım arkadaşının kartlarını da toplayabilirsin
+    public byte Renk => lobi != null ? lobi.Renk : Renkler.OyuncuRengi(OwnerClientId);
 
     public bool Toplayabilir(byte kartRengi) =>
         kartRengi == Renkler.ALTIN || kartRengi == Renk;

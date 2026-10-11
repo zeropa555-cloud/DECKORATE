@@ -48,9 +48,11 @@ public class KartSpawner : MonoBehaviour
         if (oyuncular.Count == 0) return;
 
         // Altın mı, yoksa bağlı oyunculardan birinin rengi mi?
-        byte renk = Random.value < altinSansi
+        // Oyunculardan birinin rengi (2v2'de takım rengi). Altın her moda düşer.
+        var lobiler = OyuncuLobi.Hepsi;
+        byte renk = Random.value < altinSansi || lobiler.Count == 0
             ? Renkler.ALTIN
-            : Renkler.OyuncuRengi(oyuncular[Random.Range(0, oyuncular.Count)]);
+            : lobiler[Random.Range(0, lobiler.Count)].Renk;
 
         Vector3 konum = transform.position + new Vector3(
             Random.Range(-alan.x / 2f, alan.x / 2f),

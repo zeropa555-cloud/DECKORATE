@@ -133,6 +133,7 @@ public class BaglantiMenusu : MonoBehaviour
 
             string odaAdi = odaAdiInput != null ? odaAdiInput.text.Trim() : "";
             if (string.IsNullOrEmpty(odaAdi)) odaAdi = Dil.T("oda_varsayilan", Random.Range(100, 1000));
+            odaAdi = $"[{ModAyari.Etiket(ModAyari.Secili)}] {odaAdi}"; // listede mod görünsün: [2v2] / [FFA]
 
             var secenekler = new SessionOptions
             {

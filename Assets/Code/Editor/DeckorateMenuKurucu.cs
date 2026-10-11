@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Linq;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -52,6 +53,7 @@ public static class DeckorateMenuKurucu
         NetworkManagerHazirla();
         EventSystemHazirla();
         var menu = MenuScriptiHazirla();
+        MuzikHazirla(menu.gameObject);
 
         // ================= CANVAS =================
         var canvasGo = new GameObject("MenuCanvas", typeof(RectTransform), typeof(Canvas),
@@ -222,9 +224,51 @@ public static class DeckorateMenuKurucu
         UnityEventTools.AddPersistentListener(sonrakiBtn.onClick, ayarlar.CozunurlukSonraki);
         UnityEventTools.AddPersistentListener(ayarGeriBtn.onClick, ayarlar.Kapat);
 
+        // ================= ODA KURULUM PANELİ: oyun modu seçimi (en üstte, başta kapalı) =================
+        var kurArka = Kutu("OdaKurulumPaneli", kok, Vector2.zero, Vector2.zero, new Color(0.03f, 0.04f, 0.10f, 0.92f), null);
+        var kart = kurArka.rectTransform;
+        kart.anchorMin = Vector2.zero;
+        kart.anchorMax = Vector2.one;
+        kart.sizeDelta = Vector2.zero;
+
+        var kurKutu = Kutu("KurulumKutu", kart, Vector2.zero, new Vector2(960, 640), KartRengi, kaynak.standard).transform;
+        Yazi("KurulumBaslik", kurKutu, "@oyun_modu", 48, new Vector2(0, 255), new Vector2(900, 70), Color.white, true);
+        var turYazi = Yazi("BaglantiTuru", kurKutu, "ONLINE", 26, new Vector2(0, 205), new Vector2(900, 40), SoluYazi);
+
+        Button ModKarti(string ad, string baslikAnahtar, string aciklamaAnahtar, float x)
+        {
+            var b = Buton(ad, kurKutu, baslikAnahtar, new Vector2(x, 20), new Vector2(420, 280), new Color(0.20f, 0.25f, 0.43f));
+            var baslik = b.GetComponentInChildren<TextMeshProUGUI>();
+            baslik.fontSize = 42;
+            baslik.alignment = TextAlignmentOptions.Top;
+            baslik.margin = new Vector4(10, 40, 10, 0);
+            var aciklama = Yazi(ad + "Aciklama", b.transform, aciklamaAnahtar, 24, new Vector2(0, -45), new Vector2(380, 130),
+                                new Color(0.85f, 0.88f, 0.95f));
+            return b;
+        }
+        var herkesBtn = ModKarti("ModHerkesTek", "@mod_herkes", "@mod_herkes_acik", -225);
+        var takimBtn = ModKarti("ModTakim", "@mod_takim", "@mod_takim_acik", 225);
+
+        var kurBtn = Buton("KurButon", kurKutu, "@kur", new Vector2(-140, -240), new Vector2(260, 80), Yesil);
+        var iptalBtn = Buton("IptalButon", kurKutu, "@iptal", new Vector2(140, -240), new Vector2(260, 80), new Color(0.35f, 0.38f, 0.50f));
+
+        var kurulum = Undo.AddComponent<OdaKurulumPaneli>(kurArka.gameObject);
+        var soKur = new SerializedObject(kurulum);
+        soKur.FindProperty("menu").objectReferenceValue = menu;
+        soKur.FindProperty("herkesTekButon").objectReferenceValue = herkesBtn.GetComponent<Image>();
+        soKur.FindProperty("takimButon").objectReferenceValue = takimBtn.GetComponent<Image>();
+        soKur.FindProperty("baglantiTuruYazi").objectReferenceValue = turYazi;
+        soKur.ApplyModifiedProperties();
+
+        UnityEventTools.AddIntPersistentListener(herkesBtn.onClick, kurulum.ModSec, 0);
+        UnityEventTools.AddIntPersistentListener(takimBtn.onClick, kurulum.ModSec, 1);
+        UnityEventTools.AddPersistentListener(kurBtn.onClick, kurulum.Kur);
+        UnityEventTools.AddPersistentListener(iptalBtn.onClick, kurulum.Kapat);
+
         KatmaniAyarla(canvasGo);
         panelArka.gameObject.SetActive(false);
         ayarArka.gameObject.SetActive(false);
+        kurArka.gameObject.SetActive(false);
 
         // Hareketli menü: açılış, başlık dalgası, kart yağmuru, buton efektleri
         Undo.AddComponent<MenuAnimasyon>(canvasGo);
@@ -240,12 +284,12 @@ public static class DeckorateMenuKurucu
         so.ApplyModifiedProperties();
 
         UnityEventTools.AddPersistentListener(odaTuruBtn.onClick, menu.OdaTuruDegistir);
-        UnityEventTools.AddPersistentListener(onlineKurBtn.onClick, menu.OnlineOdaKur);
+        UnityEventTools.AddPersistentListener(onlineKurBtn.onClick, kurulum.AcOnline); // önce oyun modu seçilir
         UnityEventTools.AddPersistentListener(kodKatilBtn.onClick, menu.KodlaKatil);
         UnityEventTools.AddPersistentListener(odalarBtn.onClick, odaListesi.Ac);
         UnityEventTools.AddPersistentListener(yenileBtn.onClick, odaListesi.Yenile);
         UnityEventTools.AddPersistentListener(geriBtn.onClick, odaListesi.Kapat);
-        UnityEventTools.AddPersistentListener(hostBtn.onClick, menu.HostOl);
+        UnityEventTools.AddPersistentListener(hostBtn.onClick, kurulum.AcLan);          // önce oyun modu seçilir
         UnityEventTools.AddPersistentListener(lanKatilBtn.onClick, menu.Katil);
 
         Undo.CollapseUndoOperations(undoGrubu);
@@ -304,6 +348,25 @@ public static class DeckorateMenuKurucu
         if (eski != null) Undo.DestroyObjectImmediate(eski);
         if (es.GetComponent<InputSystemUIInputModule>() == null)
             Undo.AddComponent<InputSystemUIInputModule>(es.gameObject);
+    }
+
+    // Menü müziği: MenuMuzik ekle ve projede "DeckorateMenu" adlı ses dosyası varsa bağla
+    static void MuzikHazirla(GameObject hedef)
+    {
+        var muzik = hedef.GetComponent<MenuMuzik>();
+        if (muzik == null) muzik = Undo.AddComponent<MenuMuzik>(hedef);
+
+        var guid = AssetDatabase.FindAssets("DeckorateMenu t:AudioClip").FirstOrDefault();
+        if (guid == null)
+        {
+            Debug.LogWarning("[DECKORATE] DeckorateMenu.ogg bulunamadı. Assets/Audio içine koyup menüyü tekrar kur.");
+            return;
+        }
+
+        var so = new SerializedObject(muzik);
+        so.FindProperty("muzik").objectReferenceValue =
+            AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));
+        so.ApplyModifiedProperties();
     }
 
     static BaglantiMenusu MenuScriptiHazirla()

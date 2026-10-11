@@ -11,6 +11,9 @@ public class BoyaGrid : NetworkBehaviour
     [SerializeField] int yukseklik = 30;
     [SerializeField] float hucreBoyutu = 1f;
 
+    [Tooltip("Boş bırakılırsa URP/Lit ile otomatik oluşturulur. İstersen ZeminMat gibi bir materyal sürükle.")]
+    [SerializeField] Material karoMateryali;
+
     NetworkList<byte> hucreler;
     Renderer[] karolar;
 
@@ -21,8 +24,23 @@ public class BoyaGrid : NetworkBehaviour
         KarolariOlustur();
     }
 
+    // Build'de mor (pembe) görünmesin diye karolara URP uyumlu materyal veriyoruz.
+    // CreatePrimitive'in kendi materyali eski "Standard" shader'ı kullanıyor, URP build'inde o yok -> mor çıkar.
+    Material KaroMateryali()
+    {
+        if (karoMateryali != null) return karoMateryali;
+
+        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Simple Lit");
+        if (shader == null) shader = Shader.Find("Standard"); // URP yoksa (Built-in proje)
+
+        karoMateryali = new Material(shader) { name = "KaroMateryali (otomatik)" };
+        return karoMateryali;
+    }
+
     void KarolariOlustur()
     {
+        var materyal = KaroMateryali();
         karolar = new Renderer[genislik * yukseklik];
         Vector3 bas = Baslangic();
 
@@ -37,6 +55,7 @@ public class BoyaGrid : NetworkBehaviour
             karo.transform.localScale = new Vector3(hucreBoyutu * 0.94f, 0.2f, hucreBoyutu * 0.94f);
 
             var r = karo.GetComponent<Renderer>();
+            r.sharedMaterial = materyal;
             r.material.color = Renkler.Al(Renkler.BOS);
             karolar[x + z * genislik] = r;
         }

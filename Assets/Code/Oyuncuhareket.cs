@@ -33,9 +33,7 @@ public class OyuncuHareket : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        var r = GetComponentInChildren<Renderer>();
-        if (r != null) r.material.color = Renkler.Al(Renkler.OyuncuRengi(OwnerClientId));
-
+        // Karakterin rengini artık OyuncuLobi veriyor (2v2'de takım rengi)
         etkilesim = GetComponent<OyuncuEtkilesim>();
         netTransform = GetComponent<NetworkTransform>();
         if (IsOwner) kamera = Camera.main;

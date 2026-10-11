@@ -18,6 +18,9 @@ public class OyunDurumu : NetworkBehaviour
 
     public NetworkVariable<OyunAsamasi> asama = new NetworkVariable<OyunAsamasi>(OyunAsamasi.Bekleme);
     public NetworkVariable<int> kalan = new NetworkVariable<int>(0);
+    public NetworkVariable<OyunModu> mod = new NetworkVariable<OyunModu>(OyunModu.HerkesTek);
+
+    public static bool TakimModu => Instance != null && Instance.mod.Value == OyunModu.Takim2v2;
 
     public static bool Oynaniyor => Instance != null && Instance.asama.Value == OyunAsamasi.Oynaniyor;
     public static bool GeriSayimda => Instance != null && Instance.asama.Value == OyunAsamasi.GeriSayim;
@@ -30,7 +33,11 @@ public class OyunDurumu : NetworkBehaviour
 
     void Awake() => Instance = this;
 
-    public override void OnNetworkSpawn() => asama.OnValueChanged += AsamaDegisti;
+    public override void OnNetworkSpawn()
+    {
+        if (IsServer) mod.Value = ModAyari.Secili; // host'un menüde seçtiği mod
+        asama.OnValueChanged += AsamaDegisti;
+    }
     public override void OnNetworkDespawn() => asama.OnValueChanged -= AsamaDegisti;
 
     public override void OnDestroy()
@@ -108,6 +115,7 @@ public class OyunDurumu : NetworkBehaviour
     {
         var liste = NetworkManager.ConnectedClientsList;
         if (liste.Count < MIN_OYUNCU) return false;
+        if (TakimModu && !TakimlarDengeli()) return false;
 
         foreach (var c in liste)
         {
@@ -119,6 +127,13 @@ public class OyunDurumu : NetworkBehaviour
     }
 
     static int OyuncuSayisi => OyuncuLobi.Hepsi.Count;
+
+    // 2v2 modunda iki takımda da en az 1 kişi olmalı ve sayılar eşit olmalı (1v1 ya da 2v2)
+    static bool TakimlarDengeli()
+    {
+        int k = OyuncuLobi.TakimSayisi(1), m = OyuncuLobi.TakimSayisi(2);
+        return k >= 1 && k == m;
+    }
 
     static int OySayisi(System.Func<OyuncuLobi, bool> kosul)
     {
@@ -228,21 +243,47 @@ public class OyunDurumu : NetworkBehaviour
         string yazi = "";
         if (!string.IsNullOrEmpty(BaglantiMenusu.OdaAdi))
             yazi += $"<b>{BaglantiMenusu.OdaAdi}</b>\n";
+        string modAdi = Dil.T(TakimModu ? "mod_takim" : "mod_herkes");
+        yazi += $"<size={alt}><color=#fd5>{Dil.T("mod_satiri", modAdi)}</color></size>\n";
         yazi += $"<color=#9ab>{Dil.T("oyuncular_bekleniyor", oyuncular.Count, MAX_OYUNCU)}</color>\n\n";
 
         OyuncuLobi ben = null;
-        foreach (var o in oyuncular)
-        {
-            string durum = o.hazir.Value ? $"<color=#5f5><b>{Dil.T("hazir")}</b></color>" : $"<color=#888>{Dil.T("bekliyor")}</color>";
-            yazi += $"{OyuncuAdi(o)}     {durum}\n";
-            if (o.IsOwner) ben = o;
-        }
-        for (int i = oyuncular.Count; i < MAX_OYUNCU; i++)
-            yazi += $"<color=#445>□  {Dil.T("bos_yer")}</color>\n";
+        foreach (var o in oyuncular) if (o.IsOwner) ben = o;
 
-        yazi += "\n";
+        if (TakimModu)
+        {
+            // İki takımı ayrı ayrı listele
+            for (byte t = 1; t <= 2; t++)
+            {
+                string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(t));
+                yazi += $"<color=#{hex}><b>{Dil.T(t == 1 ? "takim_kirmizi" : "takim_mavi")}  ({OyuncuLobi.TakimSayisi(t)}/2)</b></color>\n";
+                int n = 0;
+                foreach (var o in oyuncular)
+                {
+                    if (o.takim.Value != t) continue;
+                    yazi += $"{OyuncuAdi(o)}     {HazirYazisi(o)}\n";
+                    n++;
+                }
+                for (; n < 2; n++) yazi += $"<color=#445>□  {Dil.T("bos_yer")}</color>\n";
+                yazi += "\n";
+            }
+        }
+        else
+        {
+            foreach (var o in oyuncular)
+                yazi += $"{OyuncuAdi(o)}     {HazirYazisi(o)}\n";
+            for (int i = oyuncular.Count; i < MAX_OYUNCU; i++)
+                yazi += $"<color=#445>□  {Dil.T("bos_yer")}</color>\n";
+            yazi += "\n";
+        }
+
         if (oyuncular.Count < MIN_OYUNCU)
             yazi += $"<size={alt}><color=#fa5>{Dil.T("min_oyuncu", MIN_OYUNCU)}</color></size>\n";
+        else if (TakimModu && !TakimlarDengeli())
+            yazi += $"<size={alt}><color=#fa5>{Dil.T("takimlar_esit")}</color></size>\n";
+
+        if (ben != null && TakimModu)
+            yazi += $"<size={alt}><color=#ccc>{Dil.T("takim_degistir")}</color></size>\n";
 
         if (ben != null)
             yazi += ben.hazir.Value
@@ -251,7 +292,7 @@ public class OyunDurumu : NetworkBehaviour
 
         yazi += $"<size={alt}><color=#778>{Dil.T("menuye_don")}</color></size>";
 
-        GUI.Label(new Rect(0, h * 0.37f, w, h * 0.6f), yazi, ortaStil);
+        GUI.Label(new Rect(0, h * 0.35f, w, h * 0.65f), yazi, ortaStil);
     }
 
     // ---- Duraklatma ekranı: boyama durumu + oylama ----
@@ -311,6 +352,12 @@ public class OyunDurumu : NetworkBehaviour
     {
         string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(o.Renk));
         string sen = o.IsOwner ? $" <color=#ccc>{Dil.T("sen")}</color>" : "";
-        return $"<color=#{hex}>■  <b>{Renkler.Isim(o.Renk)}</b></color>{sen}";
+        // 2v2'de takım arkadaşları aynı renkte, o yüzden numarayla ayırt edilir
+        string ad = TakimModu ? Dil.T("oyuncu_n", o.Numara) : Renkler.Isim(o.Renk);
+        return $"<color=#{hex}>■  <b>{ad}</b></color>{sen}";
     }
+
+    static string HazirYazisi(OyuncuLobi o) => o.hazir.Value
+        ? $"<color=#5f5><b>{Dil.T("hazir")}</b></color>"
+        : $"<color=#888>{Dil.T("bekliyor")}</color>";
 }

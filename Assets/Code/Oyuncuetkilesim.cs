@@ -35,7 +35,13 @@ public class OyuncuEtkilesim : NetworkBehaviour
     float sonItme = -10f;
     float tutmaBitis;
 
-    void Awake() => hareket = GetComponent<OyuncuHareket>();
+    OyuncuLobi lobi;
+
+    void Awake()
+    {
+        hareket = GetComponent<OyuncuHareket>();
+        lobi = GetComponent<OyuncuLobi>();
+    }
 
     public override void OnNetworkSpawn() => Hepsi.Add(this);
 
@@ -185,6 +191,7 @@ public class OyuncuEtkilesim : NetworkBehaviour
         {
             if (o == this || !o.IsSpawned || o.Tutuluyor) continue;
             if (o.transform.position.y < 0.3f) continue; // düşmekte olanı tutamazsın
+            if (OyuncuLobi.AyniTakim(lobi, o.lobi)) continue; // 2v2: takım arkadaşını itemez, tutamazsın
 
             Vector3 fark = o.transform.position - transform.position;
             fark.y = 0f;

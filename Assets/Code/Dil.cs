@@ -111,6 +111,26 @@ public static class Dil
         { "muzik",             new[] { "Müzik",                                 "Music",                               "Музыка" } },
         { "efektler",          new[] { "Efektler",                              "Effects",                             "Эффекты" } },
 
+        // ---------------- Oyun modu ----------------
+        { "oyun_modu",         new[] { "OYUN MODU",                             "GAME MODE",                           "РЕЖИМ ИГРЫ" } },
+        { "lan_baslik",        new[] { "LAN",                                   "LAN",                                 "LAN" } },
+        { "mod_herkes",        new[] { "HERKES TEK",                            "FREE FOR ALL",                        "КАЖДЫЙ ЗА СЕБЯ" } },
+        { "mod_herkes_acik",   new[] { "Herkes kendi renginde.\n2–4 oyuncu, en çok boyayan kazanır.",
+                                       "Everyone has their own color.\n2–4 players, most paint wins.",
+                                       "У каждого свой цвет.\n2–4 игрока, побеждает тот, кто закрасит больше." } },
+        { "mod_takim",         new[] { "2v2 TAKIM",                             "2v2 TEAMS",                           "2 НА 2" } },
+        { "mod_takim_acik",    new[] { "Kırmızı takım vs Mavi takım.\nTakım arkadaşını itemez, atamazsın.",
+                                       "Red team vs Blue team.\nYou can't push or throw teammates.",
+                                       "Красные против синих.\nСоюзника нельзя толкнуть или бросить." } },
+        { "kur",               new[] { "KUR",                                   "CREATE",                              "СОЗДАТЬ" } },
+        { "iptal",             new[] { "İPTAL",                                 "CANCEL",                              "ОТМЕНА" } },
+        { "mod_satiri",        new[] { "Mod: {0}",                              "Mode: {0}",                           "Режим: {0}" } },
+        { "takim_kirmizi",     new[] { "KIRMIZI TAKIM",                         "RED TEAM",                            "КРАСНЫЕ" } },
+        { "takim_mavi",        new[] { "MAVİ TAKIM",                            "BLUE TEAM",                           "СИНИЕ" } },
+        { "oyuncu_n",          new[] { "Oyuncu {0}",                            "Player {0}",                          "Игрок {0}" } },
+        { "takim_degistir",    new[] { "[T] Takım değiştir",                    "[T] Switch team",                     "[T] Сменить команду" } },
+        { "takimlar_esit",     new[] { "Takımlar eşit olmalı (1v1 ya da 2v2)",  "Teams must be even (1v1 or 2v2)",     "Команды должны быть равны (1 на 1 или 2 на 2)" } },
+
         // ---------------- Oyun içi: renkler ----------------
         { "renk_0",            new[] { "Boş",                                   "Empty",                               "Пусто" } },
         { "renk_1",            new[] { "Kırmızı",                               "Red",                                 "Красный" } },

@@ -21,6 +21,7 @@ public class OdaListesi : MonoBehaviour
     // ---------------- Butonlardan çağrılanlar ----------------
     public void Ac()
     {
+        ArayuzSesi.Cal(ArayuzSesi.Tur.Ac);
         gameObject.SetActive(true);
         if (otomatik != null) StopCoroutine(otomatik);
         otomatik = StartCoroutine(OtomatikYenile());
@@ -28,6 +29,7 @@ public class OdaListesi : MonoBehaviour
 
     public void Kapat()
     {
+        if (gameObject.activeSelf) ArayuzSesi.Cal(ArayuzSesi.Tur.Kapa);
         if (otomatik != null) StopCoroutine(otomatik);
         otomatik = null;
         gameObject.SetActive(false);
