@@ -43,7 +43,10 @@ public class OyunDurumu : NetworkBehaviour
     {
         // Sadece maç başında "BAŞLA!" yaz, duraklatmadan dönünce yazma
         if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.GeriSayim)
+        {
             baslaYazisiBitis = Time.time + 1.5f;
+            if (IsServer) BaglantiMenusu.OdayiKilitle(); // açık oda listesinden kaldır
+        }
     }
 
     // ---------------- Sunucu mantığı ----------------
@@ -152,13 +155,13 @@ public class OyunDurumu : NetworkBehaviour
                 break;
 
             case OyunAsamasi.Oynaniyor:
-                if (Time.time < baslaYazisiBitis) GUI.Label(ekran, "BAŞLA!", buyukStil);
+                if (Time.time < baslaYazisiBitis) GUI.Label(ekran, Dil.T("basla"), buyukStil);
 
                 // Biri durdurmak isterse üstte oylama bandı çıkar
                 int durdurOy = OySayisi(o => o.durdur.Value);
                 if (durdurOy > 0)
                     GUI.Label(new Rect(0, Screen.height * 0.02f, Screen.width, boyut * 1.8f),
-                        $"⏸ Durdurma oylaması: <b>{durdurOy}/{OyuncuSayisi}</b>   —   katılmak/iptal için [ESC]", bantStil);
+                        Dil.T("durdurma_oylamasi", durdurOy, OyuncuSayisi), bantStil);
                 break;
 
             case OyunAsamasi.Durduruldu:
@@ -199,45 +202,54 @@ public class OyunDurumu : NetworkBehaviour
 
         GUI.Label(new Rect(0, h * 0.06f, w, h * 0.18f), $"<size={boyut * 3}><b>DECKORATE</b></size>", ortaStil);
 
-        if (IsHost)
+        // Online odada katılma kodu herkese, LAN'da IP sadece host'a gösterilir
+        string kod = BaglantiMenusu.KatilmaKodu;
+        bool online = !string.IsNullOrEmpty(kod);
+
+        if (online || IsHost)
         {
-            hostIp ??= BaglantiMenusu.YerelIpBul();
+            if (!online) hostIp ??= BaglantiMenusu.YerelIpBul();
+            string kopyalanacak = online ? kod : hostIp;
+
             bool kopyalandi = Time.time < kopyalandiBitis;
-            string ipYazi = kopyalandi
-                ? "<color=#5f5><b>✓ Kopyalandı!</b></color>"
-                : $"<color=#fd5>Host IP:  <b>{hostIp}</b></color>   <color=#aab>(kopyalamak için tıkla)</color>";
+            string butonYazi = kopyalandi
+                ? $"<color=#5f5><b>{Dil.T("kopyalandi")}</b></color>"
+                : $"<color=#fd5>{Dil.T(online ? "katilma_kodu" : "host_ip")}  <b>{kopyalanacak}</b></color>   <color=#aab>{Dil.T("kopyala_ipucu")}</color>";
 
             float bw = Mathf.Min(w * 0.8f, alt * 26f), bh = alt * 2.2f;
-            if (GUI.Button(new Rect((w - bw) / 2f, h * 0.24f, bw, bh), ipYazi, ipButonStil))
+            if (GUI.Button(new Rect((w - bw) / 2f, h * 0.24f, bw, bh), butonYazi, ipButonStil))
             {
-                GUIUtility.systemCopyBuffer = hostIp;
+                GUIUtility.systemCopyBuffer = kopyalanacak;
                 kopyalandiBitis = Time.time + 1.5f;
             }
         }
 
         var oyuncular = SiraliOyuncular();
-        string yazi = $"<color=#9ab>OYUNCULAR BEKLENİYOR  ({oyuncular.Count}/{MAX_OYUNCU})</color>\n\n";
+        string yazi = "";
+        if (!string.IsNullOrEmpty(BaglantiMenusu.OdaAdi))
+            yazi += $"<b>{BaglantiMenusu.OdaAdi}</b>\n";
+        yazi += $"<color=#9ab>{Dil.T("oyuncular_bekleniyor", oyuncular.Count, MAX_OYUNCU)}</color>\n\n";
 
         OyuncuLobi ben = null;
         foreach (var o in oyuncular)
         {
-            string durum = o.hazir.Value ? "<color=#5f5><b>HAZIR</b></color>" : "<color=#888>bekliyor...</color>";
+            string durum = o.hazir.Value ? $"<color=#5f5><b>{Dil.T("hazir")}</b></color>" : $"<color=#888>{Dil.T("bekliyor")}</color>";
             yazi += $"{OyuncuAdi(o)}     {durum}\n";
             if (o.IsOwner) ben = o;
         }
         for (int i = oyuncular.Count; i < MAX_OYUNCU; i++)
-            yazi += "<color=#445>□  boş yer</color>\n";
+            yazi += $"<color=#445>□  {Dil.T("bos_yer")}</color>\n";
 
         yazi += "\n";
         if (oyuncular.Count < MIN_OYUNCU)
-            yazi += $"<size={alt}><color=#fa5>Başlamak için en az {MIN_OYUNCU} oyuncu gerekli</color></size>\n";
+            yazi += $"<size={alt}><color=#fa5>{Dil.T("min_oyuncu", MIN_OYUNCU)}</color></size>\n";
 
         if (ben != null)
             yazi += ben.hazir.Value
-                ? $"<size={alt}><color=#ccc>[R] Hazırı iptal et</color></size>\n"
-                : $"<size={alt}><b>[R] HAZIR OL</b></size>\n";
+                ? $"<size={alt}><color=#ccc>{Dil.T("hazir_iptal")}</color></size>\n"
+                : $"<size={alt}><b>{Dil.T("hazir_ol")}</b></size>\n";
 
-        yazi += $"<size={alt}><color=#778>[ESC] Menüye dön</color></size>";
+        yazi += $"<size={alt}><color=#778>{Dil.T("menuye_don")}</color></size>";
 
         GUI.Label(new Rect(0, h * 0.37f, w, h * 0.6f), yazi, ortaStil);
     }
@@ -250,8 +262,8 @@ public class OyunDurumu : NetworkBehaviour
         var grid = BoyaGrid.Instance;
         int toplam = grid != null ? grid.ToplamKaro : 1;
 
-        string yazi = $"<size={boyut * 2}><b>OYUN DURDURULDU</b></size>\n\n";
-        yazi += "<color=#9ab>BOYAMA DURUMU</color>\n\n";
+        string yazi = $"<size={boyut * 2}><b>{Dil.T("oyun_durduruldu")}</b></size>\n\n";
+        yazi += $"<color=#9ab>{Dil.T("boyama_durumu")}</color>\n\n";
 
         OyuncuLobi ben = null;
         int bos = toplam;
@@ -266,23 +278,23 @@ public class OyunDurumu : NetworkBehaviour
             string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(o.Renk));
             string cubuk = $"<color=#{hex}>{new string('▮', dolu)}</color><color=#334>{new string('▯', 10 - dolu)}</color>";
 
-            string oylar = (o.durdur.Value ? "" : "  <color=#5f5>▶ devam</color>") +
-                           (o.cikis.Value ? "  <color=#f66>✖ çıkış</color>" : "");
+            string oylar = (o.durdur.Value ? "" : $"  <color=#5f5>{Dil.T("oy_devam_etiket")}</color>") +
+                           (o.cikis.Value ? $"  <color=#f66>{Dil.T("oy_cikis_etiket")}</color>" : "");
 
-            yazi += $"{OyuncuAdi(o)}   {cubuk}  <b>%{yuzde}</b>  <color=#889>({n} karo)</color>{oylar}\n";
+            yazi += $"{OyuncuAdi(o)}   {cubuk}  <b>{Dil.Yuzde(yuzde)}</b>  <color=#889>{Dil.T("karo", n)}</color>{oylar}\n";
             if (o.IsOwner) ben = o;
         }
-        yazi += $"<color=#667>Boş alan: %{Mathf.Max(0, bos) * 100 / toplam}</color>\n\n";
+        yazi += $"<color=#667>{Dil.T("bos_alan", Dil.Yuzde(Mathf.Max(0, bos) * 100 / toplam))}</color>\n\n";
 
         int devamOy = OySayisi(o => !o.durdur.Value);
         int cikisOy = OySayisi(o => o.cikis.Value);
-        yazi += $"<size={alt}>Devam etmek için herkes <b>[ESC]</b>   ({devamOy}/{OyuncuSayisi})</size>\n";
-        yazi += $"<size={alt}>Oyundan çıkmak için herkes <b>[Q]</b>   ({cikisOy}/{OyuncuSayisi})</size>\n";
+        yazi += $"<size={alt}>{Dil.T("devam_icin", devamOy, OyuncuSayisi)}</size>\n";
+        yazi += $"<size={alt}>{Dil.T("cikmak_icin", cikisOy, OyuncuSayisi)}</size>\n";
 
         if (ben != null)
         {
-            string benimOy = !ben.durdur.Value ? "devam" : ben.cikis.Value ? "çıkış" : "henüz oy vermedin";
-            yazi += $"\n<size={alt}><color=#aab>Senin oyun: {benimOy}</color></size>";
+            string benimOy = Dil.T(!ben.durdur.Value ? "oy_devam" : ben.cikis.Value ? "oy_cikis" : "oy_yok");
+            yazi += $"\n<size={alt}><color=#aab>{Dil.T("senin_oyun", benimOy)}</color></size>";
         }
 
         GUI.Label(new Rect(0, h * 0.08f, w, h * 0.9f), yazi, ortaStil);
@@ -298,7 +310,7 @@ public class OyunDurumu : NetworkBehaviour
     static string OyuncuAdi(OyuncuLobi o)
     {
         string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(o.Renk));
-        string sen = o.IsOwner ? " <color=#ccc>(sen)</color>" : "";
+        string sen = o.IsOwner ? $" <color=#ccc>{Dil.T("sen")}</color>" : "";
         return $"<color=#{hex}>■  <b>{Renkler.Isim(o.Renk)}</b></color>{sen}";
     }
 }

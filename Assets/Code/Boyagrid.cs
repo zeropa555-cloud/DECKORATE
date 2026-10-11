@@ -122,7 +122,7 @@ public class BoyaGrid : NetworkBehaviour
         for (byte r = 1; r <= 4; r++)
         {
             int n = Say(r);
-            if (n > 0) yazi += $"{Renkler.Isim(r)}: %{n * 100 / karolar.Length}\n";
+            if (n > 0) yazi += $"{Renkler.Isim(r)}: {Dil.Yuzde(n * 100 / karolar.Length)}\n";
         }
         GUI.Label(new Rect(Screen.width - 420, 20, 400, 200), yazi, stil);
     }

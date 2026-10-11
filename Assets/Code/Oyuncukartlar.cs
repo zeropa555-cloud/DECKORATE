@@ -59,7 +59,7 @@ public class OyuncuKartlar : NetworkBehaviour
         if (!IsOwner || !OyunDurumu.Oynaniyor) return;
         stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26 };
         GUI.Label(new Rect(20, 70, 900, 40),
-            $"{Renkler.Isim(Renk)} | Kart: {normalKart.Value}   Altın: {altinKart.Value}   [Space] boya  [E] altınla boya",
+            Dil.T("kart_bilgi", Renkler.Isim(Renk), normalKart.Value, altinKart.Value),
             stil);
     }
 }

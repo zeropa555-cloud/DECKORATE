@@ -12,8 +12,24 @@ public class KartSpawner : MonoBehaviour
     [SerializeField, Range(0f, 1f)] float altinSansi = 0.15f;
     [SerializeField] int maxKart = 40;
 
+    public static KartSpawner Instance { get; private set; }
+
     float sayac;
     readonly List<NetworkObject> kartlar = new List<NetworkObject>();
+
+    void Awake() => Instance = this;
+
+    // Sadece sunucu: bir oyuncunun düşürdüğü kartı yere bırakır
+    public void KartBirak(Vector3 konum, byte renk)
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsServer) return;
+
+        Vector2 sapma = Random.insideUnitCircle * 0.8f;
+        var kart = Instantiate(kartPrefab, konum + new Vector3(sapma.x, 2.5f, sapma.y), Quaternion.identity);
+        kart.GetComponent<Kart>().renk.Value = renk;
+        kart.Spawn(true);
+    }
 
     void Update()
     {

@@ -25,7 +25,7 @@ public class OyunYonetici : MonoBehaviour
             return;
         }
 
-        if (bilgiText != null) bilgiText.text = "ESC: durdurma oylaması";
+        if (bilgiText != null) bilgiText.text = Dil.T("esc_ipucu");
         nm.OnClientDisconnectCallback += Koptu;
     }
 
@@ -38,6 +38,8 @@ public class OyunYonetici : MonoBehaviour
 
     public void MenuyeDon()
     {
+        BaglantiMenusu.OturumdanCik(); // online oyundaysak Unity oturumundan da çık
+
         var nm = NetworkManager.Singleton;
         if (nm != null)
         {
