@@ -101,6 +101,8 @@ public class BoyaGrid : NetworkBehaviour
         }
     }
 
+    public int ToplamKaro => genislik * yukseklik;
+
     public int Say(byte renk)
     {
         int n = 0;
@@ -113,7 +115,7 @@ public class BoyaGrid : NetworkBehaviour
     GUIStyle stil;
     void OnGUI()
     {
-        if (!IsSpawned) return;
+        if (!IsSpawned || !OyunDurumu.Oynaniyor) return;
         stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26, alignment = TextAnchor.UpperRight };
 
         string yazi = "";

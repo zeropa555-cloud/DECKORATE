@@ -1,14 +1,18 @@
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-// DECKORATE - Oyun sahnesi: bilgi yazısı, ESC ile çıkış, bağlantı koparsa menüye dönüş
+// DECKORATE - Oyun sahnesi: menüye dönüş işleri
+// ESC tuşu artık OyuncuLobi'de: bekleme odasında çıkış, oyunda durdurma oylaması
 public class OyunYonetici : MonoBehaviour
 {
+    public static OyunYonetici Instance { get; private set; }
+
     [SerializeField] TMP_Text bilgiText;
     [SerializeField] string menuSahnesi = "Menu";
+
+    void Awake() => Instance = this;
 
     void Start()
     {
@@ -21,28 +25,18 @@ public class OyunYonetici : MonoBehaviour
             return;
         }
 
-        bilgiText.text = nm.IsHost
-            ? "Host IP: " + BaglantiMenusu.YerelIpBul() + "    (ESC: çık)"
-            : "Bağlandın    (ESC: çık)";
-
+        if (bilgiText != null) bilgiText.text = "ESC: durdurma oylaması";
         nm.OnClientDisconnectCallback += Koptu;
-    }
-
-    void Update()
-    {
-        var k = Keyboard.current;
-        if (k != null && k.escapeKey.wasPressedThisFrame)
-            MenuyeDon();
     }
 
     void Koptu(ulong id)
     {
         var nm = NetworkManager.Singleton;
         if (nm == null || nm.IsServer) return; // host için: biri çıktı, oyun devam
-        MenuyeDon(); // client için: host gitti
+        MenuyeDon();                           // client için: host kapattı ya da bağlantı gitti
     }
 
-    void MenuyeDon()
+    public void MenuyeDon()
     {
         var nm = NetworkManager.Singleton;
         if (nm != null)
@@ -56,6 +50,7 @@ public class OyunYonetici : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         if (NetworkManager.Singleton != null)
             NetworkManager.Singleton.OnClientDisconnectCallback -= Koptu;
     }

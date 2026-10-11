@@ -38,6 +38,7 @@ public class Kart : NetworkBehaviour
             gorsel.Rotate(0f, 120f * Time.deltaTime, 0f, Space.World);
 
         if (!IsServer) return;
+        if (!OyunDurumu.Oynaniyor) return; // duraklatmada havada asılı kalsın
 
         // Düşme
         if (transform.position.y > yerYuksekligi)
