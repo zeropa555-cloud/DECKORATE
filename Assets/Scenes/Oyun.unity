@@ -454,8 +454,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 786590855}
-  - component: {fileID: 786590857}
   - component: {fileID: 786590856}
+  - component: {fileID: 786590857}
   m_Layer: 0
   m_Name: OyunDurumu
   m_TagString: Untagged
