@@ -101,6 +101,8 @@ public class BoyaGrid : NetworkBehaviour
         }
     }
 
+    public int ToplamKaro => genislik * yukseklik;
+
     public int Say(byte renk)
     {
         int n = 0;
@@ -113,14 +115,14 @@ public class BoyaGrid : NetworkBehaviour
     GUIStyle stil;
     void OnGUI()
     {
-        if (!IsSpawned) return;
+        if (!IsSpawned || !OyunDurumu.Oynaniyor) return;
         stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26, alignment = TextAnchor.UpperRight };
 
         string yazi = "";
         for (byte r = 1; r <= 4; r++)
         {
             int n = Say(r);
-            if (n > 0) yazi += $"{Renkler.Isim(r)}: %{n * 100 / karolar.Length}\n";
+            if (n > 0) yazi += $"{Renkler.Isim(r)}: {Dil.Yuzde(n * 100 / karolar.Length)}\n";
         }
         GUI.Label(new Rect(Screen.width - 420, 20, 400, 200), yazi, stil);
     }

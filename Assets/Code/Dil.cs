@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum DilSecimi { Turkce = 0, Ingilizce = 1, Rusca = 2 }
+
+// DECKORATE - Basit çeviri sistemi
+// Kullanım:  Dil.T("katil")               -> "KATIL" / "JOIN" / "ВОЙТИ"
+//            Dil.T("baglaniliyor", ip)    -> "{0}" yerine ip yazılır
+// Yeni yazı eklemek için tabloya bir satır ekle: { "anahtar", new[] { "Türkçe", "English", "Русский" } }
+public static class Dil
+{
+    public static event Action Degisti;
+
+    const string KAYIT = "ayar_dil";
+    static bool yuklendi;
+    static DilSecimi aktif;
+
+    public static DilSecimi Aktif
+    {
+        get
+        {
+            if (!yuklendi) { aktif = (DilSecimi)PlayerPrefs.GetInt(KAYIT, 0); yuklendi = true; }
+            return aktif;
+        }
+    }
+
+    public static void Ayarla(DilSecimi yeni)
+    {
+        aktif = yeni;
+        yuklendi = true;
+        PlayerPrefs.SetInt(KAYIT, (int)yeni);
+        PlayerPrefs.Save();
+        Degisti?.Invoke();
+    }
+
+    public static string T(string anahtar)
+    {
+        if (tablo.TryGetValue(anahtar, out var ceviriler))
+            return ceviriler[(int)Aktif];
+        Debug.LogWarning($"[Dil] Çevirisi olmayan anahtar: {anahtar}");
+        return anahtar;
+    }
+
+    public static string T(string anahtar, params object[] degerler) => string.Format(T(anahtar), degerler);
+
+    // Türkçede yüzde işareti önde (%28), İngilizce ve Rusçada sonda (28%)
+    public static string Yuzde(int deger) => Aktif == DilSecimi.Turkce ? "%" + deger : deger + "%";
+
+    //                                    TÜRKÇE                                ENGLISH                               РУССКИЙ
+    static readonly Dictionary<string, string[]> tablo = new Dictionary<string, string[]>
+    {
+        // ---------------- Ana menü ----------------
+        { "slogan",            new[] { "Kap.  Çal.  Boya.",                     "Grab it.  Steal it.  Paint it.",      "Хватай.  Кради.  Крась." } },
+        { "online_baslik",     new[] { "ONLINE",                                "ONLINE",                              "ОНЛАЙН" } },
+        { "online_alt",        new[] { "farklı internetlerden",                 "from different networks",             "через интернет" } },
+        { "oda_adi_ipucu",     new[] { "Oda adı   (isteğe bağlı)",             "Room name   (optional)",              "Название   (необязательно)" } },
+        { "acik_oda",          new[] { "AÇIK ODA",                              "PUBLIC",                              "ОТКРЫТАЯ" } },
+        { "ozel_oda",          new[] { "ÖZEL ODA",                              "PRIVATE",                             "ПРИВАТНАЯ" } },
+        { "oda_kur",           new[] { "ODA KUR",                               "CREATE ROOM",                         "СОЗДАТЬ" } },
+        { "kod",               new[] { "KOD",                                   "CODE",                                "КОД" } },
+        { "katil",             new[] { "KATIL",                                 "JOIN",                                "ВОЙТИ" } },
+        { "acik_odalari_gor",  new[] { "AÇIK ODALARI GÖR",                      "BROWSE ROOMS",                        "СПИСОК КОМНАТ" } },
+        { "lan_alt",           new[] { "aynı Wi-Fi / hotspot",                  "same Wi-Fi / hotspot",                "одна Wi-Fi сеть / хотспот" } },
+        { "host_ip_ipucu",     new[] { "Host IP   (boş = bu bilgisayar)",       "Host IP   (empty = this PC)",         "IP хоста   (пусто = этот ПК)" } },
+        { "host",              new[] { "HOST",                                  "HOST",                                "ХОСТ" } },
+        { "lan_ipucu",         new[] { "Host'un IP'si bekleme odasında görünür","The host's IP is shown in the lobby", "IP хоста виден в лобби" } },
+        { "altbilgi",          new[] { "2–4 oyuncu   •   [R] hazır   •   [F] it   •   [G] tut / fırlat",
+                                       "2–4 players   •   [R] ready   •   [F] push   •   [G] grab / throw",
+                                       "2–4 игрока   •   [R] готов   •   [F] толкнуть   •   [G] схватить / бросить" } },
+        { "ayarlar",           new[] { "AYARLAR",                               "SETTINGS",                            "НАСТРОЙКИ" } },
+        { "cikis",             new[] { "ÇIKIŞ",                                 "QUIT",                                "ВЫХОД" } },
+
+        // ---------------- Menü mesajları ----------------
+        { "host_baslatilamadi",new[] { "Host başlatılamadı (port dolu olabilir)","Couldn't start host (port may be busy)","Не удалось запустить хост (порт занят?)" } },
+        { "baglaniliyor",      new[] { "Bağlanılıyor: {0} ...",                 "Connecting: {0} ...",                 "Подключение: {0} ..." } },
+        { "acik_kuruluyor",    new[] { "Açık oda kuruluyor...",                 "Creating public room...",             "Создание открытой комнаты..." } },
+        { "ozel_kuruluyor",    new[] { "Özel oda kuruluyor...",                 "Creating private room...",            "Создание приватной комнаты..." } },
+        { "oda_varsayilan",    new[] { "DECKORATE Odası #{0}",                  "DECKORATE Room #{0}",                 "Комната DECKORATE #{0}" } },
+        { "oda_kurulamadi",    new[] { "Oda kurulamadı: {0}",                   "Couldn't create room: {0}",           "Не удалось создать комнату: {0}" } },
+        { "host_yok",          new[] { "Host başlatılamadı",                    "Couldn't start host",                 "Не удалось запустить хост" } },
+        { "kod_yaz",           new[] { "Önce katılma kodunu yaz",               "Enter a join code first",             "Сначала введите код" } },
+        { "odaya_baglaniliyor",new[] { "Odaya bağlanılıyor: {0} ...",           "Joining room: {0} ...",               "Вход в комнату: {0} ..." } },
+        { "kod_hatali",        new[] { "Katılamadın: kod yanlış ya da oda dolu","Couldn't join: wrong code or room full","Не удалось войти: неверный код или комната полна" } },
+        { "oda_kapandi",       new[] { "Katılamadın: oda dolmuş ya da kapanmış olabilir","Couldn't join: room is full or closed","Не удалось войти: комната полна или закрыта" } },
+        { "baglanamadi",       new[] { "Bağlanamadı: {0}",                      "Connection failed: {0}",              "Ошибка подключения: {0}" } },
+        { "host_bulunamadi",   new[] { "Host bulunamadı",                       "Host not found",                      "Хост не найден" } },
+        { "oda_dolu",          new[] { "Oda dolu (4/4)",                        "Room is full (4/4)",                  "Комната полна (4/4)" } },
+        { "oyun_basladi",      new[] { "Oyun başladı, sonraki maçı bekle",      "Match already started",               "Матч уже начался" } },
+
+        // ---------------- Açık odalar paneli ----------------
+        { "acik_odalar",       new[] { "AÇIK ODALAR",                           "PUBLIC ROOMS",                        "ОТКРЫТЫЕ КОМНАТЫ" } },
+        { "yenile",            new[] { "YENİLE",                                "REFRESH",                             "ОБНОВИТЬ" } },
+        { "geri",              new[] { "GERİ",                                  "BACK",                                "НАЗАД" } },
+        { "odalar_yukleniyor", new[] { "Odalar yükleniyor...",                  "Loading rooms...",                    "Загрузка комнат..." } },
+        { "acik_oda_yok",      new[] { "Şu an açık oda yok.\nSen bir tane kur, arkadaşların buradan girsin!",
+                                       "No public rooms right now.\nCreate one and let your friends join!",
+                                       "Сейчас нет открытых комнат.\nСоздайте свою, и друзья смогут войти!" } },
+        { "odalar_alinamadi",  new[] { "Odalar alınamadı, internetini kontrol et","Couldn't load rooms, check your connection","Не удалось загрузить комнаты, проверьте интернет" } },
+        { "isimsiz_oda",       new[] { "İsimsiz oda",                           "Unnamed room",                        "Без названия" } },
+        { "oyuncu_sayisi",     new[] { "{0}/{1} oyuncu",                        "{0}/{1} players",                     "{0}/{1} игроков" } },
+
+        // ---------------- Ayarlar ----------------
+        { "dil",               new[] { "DİL",                                   "LANGUAGE",                            "ЯЗЫК" } },
+        { "ekran",             new[] { "EKRAN",                                 "DISPLAY",                             "ЭКРАН" } },
+        { "cozunurluk",        new[] { "Çözünürlük",                            "Resolution",                          "Разрешение" } },
+        { "tam_ekran",         new[] { "TAM EKRAN",                             "FULLSCREEN",                          "ПОЛНЫЙ ЭКРАН" } },
+        { "pencere",           new[] { "PENCERE",                               "WINDOWED",                            "В ОКНЕ" } },
+        { "ses",               new[] { "SES",                                   "AUDIO",                               "ЗВУК" } },
+        { "ana_ses",           new[] { "Ana ses",                               "Master",                              "Общая" } },
+        { "muzik",             new[] { "Müzik",                                 "Music",                               "Музыка" } },
+        { "efektler",          new[] { "Efektler",                              "Effects",                             "Эффекты" } },
+
+        // ---------------- Oyun içi: renkler ----------------
+        { "renk_0",            new[] { "Boş",                                   "Empty",                               "Пусто" } },
+        { "renk_1",            new[] { "Kırmızı",                               "Red",                                 "Красный" } },
+        { "renk_2",            new[] { "Mavi",                                  "Blue",                                "Синий" } },
+        { "renk_3",            new[] { "Yeşil",                                 "Green",                               "Зелёный" } },
+        { "renk_4",            new[] { "Sarı",                                  "Yellow",                              "Жёлтый" } },
+        { "renk_5",            new[] { "Altın",                                 "Gold",                                "Золото" } },
+
+        // ---------------- Oyun içi: bekleme odası ----------------
+        { "oyuncular_bekleniyor", new[] { "OYUNCULAR BEKLENİYOR  ({0}/{1})",    "WAITING FOR PLAYERS  ({0}/{1})",      "ОЖИДАНИЕ ИГРОКОВ  ({0}/{1})" } },
+        { "hazir",             new[] { "HAZIR",                                 "READY",                               "ГОТОВ" } },
+        { "bekliyor",          new[] { "bekliyor...",                           "waiting...",                          "ждёт..." } },
+        { "sen",               new[] { "(sen)",                                 "(you)",                               "(вы)" } },
+        { "bos_yer",           new[] { "boş yer",                               "empty slot",                          "свободно" } },
+        { "min_oyuncu",        new[] { "Başlamak için en az {0} oyuncu gerekli","At least {0} players needed to start","Нужно минимум {0} игрока" } },
+        { "hazir_iptal",       new[] { "[R] Hazırı iptal et",                   "[R] Cancel ready",                    "[R] Отменить готовность" } },
+        { "hazir_ol",          new[] { "[R] HAZIR OL",                          "[R] READY UP",                        "[R] ГОТОВ" } },
+        { "menuye_don",        new[] { "[ESC] Menüye dön",                      "[ESC] Back to menu",                  "[ESC] В меню" } },
+        { "kopyalandi",        new[] { "✓ Kopyalandı!",                         "✓ Copied!",                           "✓ Скопировано!" } },
+        { "katilma_kodu",      new[] { "Katılma Kodu:",                         "Join Code:",                          "Код входа:" } },
+        { "host_ip",           new[] { "Host IP:",                              "Host IP:",                            "IP хоста:" } },
+        { "kopyala_ipucu",     new[] { "(kopyalamak için tıkla)",               "(click to copy)",                     "(нажмите, чтобы скопировать)" } },
+
+        // ---------------- Oyun içi: maç ----------------
+        { "basla",             new[] { "BAŞLA!",                                "GO!",                                 "СТАРТ!" } },
+        { "durdurma_oylamasi", new[] { "⏸ Durdurma oylaması: <b>{0}/{1}</b>   —   katılmak/iptal için [ESC]",
+                                       "⏸ Pause vote: <b>{0}/{1}</b>   —   [ESC] to vote / cancel",
+                                       "⏸ Голосование за паузу: <b>{0}/{1}</b>   —   [ESC] голосовать / отменить" } },
+        { "oyun_durduruldu",   new[] { "OYUN DURDURULDU",                       "GAME PAUSED",                         "ИГРА НА ПАУЗЕ" } },
+        { "boyama_durumu",     new[] { "BOYAMA DURUMU",                         "PAINT STATUS",                        "ПОКРАСКА" } },
+        { "oy_devam_etiket",   new[] { "▶ devam",                               "▶ resume",                            "▶ продолжить" } },
+        { "oy_cikis_etiket",   new[] { "✖ çıkış",                               "✖ quit",                              "✖ выход" } },
+        { "karo",              new[] { "({0} karo)",                            "({0} tiles)",                         "({0} клеток)" } },
+        { "bos_alan",          new[] { "Boş alan: {0}",                         "Unpainted: {0}",                      "Не закрашено: {0}" } },
+        { "devam_icin",        new[] { "Devam etmek için herkes <b>[ESC]</b>   ({0}/{1})",
+                                       "Everyone press <b>[ESC]</b> to resume   ({0}/{1})",
+                                       "Все нажмите <b>[ESC]</b>, чтобы продолжить   ({0}/{1})" } },
+        { "cikmak_icin",       new[] { "Oyundan çıkmak için herkes <b>[Q]</b>   ({0}/{1})",
+                                       "Everyone press <b>[Q]</b> to quit   ({0}/{1})",
+                                       "Все нажмите <b>[Q]</b>, чтобы выйти   ({0}/{1})" } },
+        { "senin_oyun",        new[] { "Senin oyun: {0}",                       "Your vote: {0}",                      "Ваш голос: {0}" } },
+        { "oy_devam",          new[] { "devam",                                 "resume",                              "продолжить" } },
+        { "oy_cikis",          new[] { "çıkış",                                 "quit",                                "выход" } },
+        { "oy_yok",            new[] { "henüz oy vermedin",                     "not voted yet",                       "ещё не голосовали" } },
+        { "esc_ipucu",         new[] { "ESC: durdurma oylaması",                "ESC: pause vote",                     "ESC: голосование за паузу" } },
+        { "kart_bilgi",        new[] { "{0} | Kart: {1}   Altın: {2}   [Space] boya  [E] altınla boya",
+                                       "{0} | Cards: {1}   Gold: {2}   [Space] paint  [E] gold paint",
+                                       "{0} | Карты: {1}   Золото: {2}   [Space] красить  [E] золотом" } },
+        { "tutuldun",          new[] { "TUTULDUN!",                             "YOU'VE BEEN GRABBED!",                "ТЕБЯ СХВАТИЛИ!" } },
+        { "firlat",            new[] { "[G] FIRLAT!",                           "[G] THROW!",                          "[G] БРОСАЙ!" } },
+        { "birini_tutuyorsun", new[] { "(birini tutuyorsun)",                   "(holding someone)",                   "(вы кого-то держите)" } },
+        { "sersemledin",       new[] { "sersemledin...",                        "stunned...",                          "оглушён..." } },
+        { "it_tut",            new[] { "[F] it   [G] tut",                      "[F] push   [G] grab",                 "[F] толкнуть   [G] схватить" } },
+        { "dustun",            new[] { "DÜŞTÜN!",                               "YOU FELL!",                           "ТЫ УПАЛ!" } },
+        { "yeniden_doguyorsun",new[] { "yeniden doğuyorsun... {0}",             "respawning... {0}",                   "возрождение... {0}" } },
+    };
+}

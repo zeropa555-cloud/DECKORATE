@@ -101,8 +101,9 @@ GameObject:
   - component: {fileID: 1596868798589972319}
   - component: {fileID: 1422366105080599689}
   - component: {fileID: 2209472484906560985}
-  - component: {fileID: 3642674291463355635}
   - component: {fileID: 3826100541074804084}
+  - component: {fileID: 6726005046372629539}
+  - component: {fileID: 3642674291463355635}
   - component: {fileID: 7176335245802203907}
   - component: {fileID: 8098257653233043958}
   - component: {fileID: 2557721114540349750}
@@ -187,29 +188,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!136 &3642674291463355635
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8622736901310454216}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 2
-  m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &3826100541074804084
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -237,6 +215,61 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
+--- !u!114 &6726005046372629539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8622736901310454216}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a405fcfe50d5d034381dc046b7a72b64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OyuncuEtkilesim
+  ShowTopMostFoldoutHeaderGroup: 1
+  itmeMenzili: 2
+  itmeAcisi: 70
+  itmeGucu: 14
+  itmeSersemlik: 0.4
+  itmeBekleme: 0.7
+  tutmaMenzili: 1.8
+  maxTutmaSuresi: 2.5
+  firlatmaGucu: 22
+  firlatmaSersemlik: 1
+  tutan:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+  tuttugum:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+--- !u!136 &3642674291463355635
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8622736901310454216}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &7176335245802203907
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -251,6 +284,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OyuncuLobi
   ShowTopMostFoldoutHeaderGroup: 1
   hazir:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  durdur:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  cikis:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -338,4 +381,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OyuncuHareket
   ShowTopMostFoldoutHeaderGroup: 1
   hiz: 6
+  tutarkenHizCarpani: 0.6
+  itmeSurtunmesi: 25
+  arenaYariBoyut: {x: 9.6, y: 14.6}
+  yerY: 1
   kameraOfset: {x: 0, y: 10, z: -8}

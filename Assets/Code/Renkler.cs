@@ -22,13 +22,6 @@ public static class Renkler
     // Şimdilik her oyuncunun rengi bağlantı sırasına göre: host = kırmızı, sonra mavi, yeşil, sarı
     public static byte OyuncuRengi(ulong clientId) => (byte)(clientId % 4 + 1);
 
-    public static string Isim(byte renk) => renk switch
-    {
-        1 => "Kırmızı",
-        2 => "Mavi",
-        3 => "Yeşil",
-        4 => "Sarı",
-        5 => "Altın",
-        _ => "Boş"
-    };
+    // Seçili dile göre renk adı (Kırmızı / Red / Красный)
+    public static string Isim(byte renk) => Dil.T("renk_" + (renk <= 5 ? renk : 0));
 }

@@ -7,6 +7,14 @@ public class OyuncuSpawner : MonoBehaviour
     [SerializeField] NetworkObject oyuncuPrefab;
     [SerializeField] Transform[] dogmaNoktalari; // 4 tane boş obje koy
 
+    public static OyuncuSpawner Instance { get; private set; }
+
+    void Awake() => Instance = this;
+
+    // Herkes kullanabilir: düşen oyuncu nerede yeniden doğacak
+    public Vector3 DogmaNoktasi(ulong clientId) =>
+        dogmaNoktalari[(int)(clientId % (ulong)dogmaNoktalari.Length)].position;
+
     void Start()
     {
         var nm = NetworkManager.Singleton;
@@ -22,6 +30,7 @@ public class OyuncuSpawner : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         if (NetworkManager.Singleton != null)
             NetworkManager.Singleton.OnClientConnectedCallback -= Spawnla;
     }
