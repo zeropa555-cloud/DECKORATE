@@ -34,6 +34,7 @@ public class OyuncuKartlar : NetworkBehaviour
     [Rpc(SendTo.Server)]
     void KartKullanRpc(bool altinMi)
     {
+        if (!OyunDurumu.Oynaniyor) return;
         var grid = BoyaGrid.Instance;
         if (grid == null) return;
 
@@ -55,7 +56,7 @@ public class OyuncuKartlar : NetworkBehaviour
     GUIStyle stil;
     void OnGUI()
     {
-        if (!IsOwner) return;
+        if (!IsOwner || !OyunDurumu.Oynaniyor) return;
         stil ??= new GUIStyle(GUI.skin.label) { fontSize = 26 };
         GUI.Label(new Rect(20, 70, 900, 40),
             $"{Renkler.Isim(Renk)} | Kart: {normalKart.Value}   Altın: {altinKart.Value}   [Space] boya  [E] altınla boya",

@@ -27,10 +27,15 @@ public class BaglantiMenusu : MonoBehaviour
         NM.NetworkConfig.ConnectionApproval = true;
         NM.ConnectionApprovalCallback = (istek, cevap) =>
         {
-            bool yerVar = NM.ConnectedClientsIds.Count < MAX_OYUNCU;
-            cevap.Approved = yerVar;
+            var nm = NetworkManager.Singleton;
+            bool yerVar = nm.ConnectedClientsIds.Count < MAX_OYUNCU;
+            bool basladi = OyunDurumu.Instance != null &&
+                           OyunDurumu.Instance.asama.Value != OyunAsamasi.Bekleme;
+
+            cevap.Approved = yerVar && !basladi;
             cevap.CreatePlayerObject = false; // oyuncuları oyun sahnesindeki spawner oluşturacak
             if (!yerVar) cevap.Reason = "Oda dolu (4/4)";
+            else if (basladi) cevap.Reason = "Oyun başladı, sonraki maçı bekle";
         };
 
         NM.OnClientDisconnectCallback += BaglantiKoptu;

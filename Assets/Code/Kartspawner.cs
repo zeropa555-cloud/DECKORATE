@@ -19,6 +19,7 @@ public class KartSpawner : MonoBehaviour
     {
         var nm = NetworkManager.Singleton;
         if (nm == null || !nm.IsServer) return;
+        if (!OyunDurumu.Oynaniyor) return; // oyun başlamadan kart yağmaz
 
         sayac += Time.deltaTime;
         if (sayac < aralik) return;

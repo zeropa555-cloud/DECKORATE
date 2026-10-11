@@ -21,6 +21,7 @@ public class OyuncuHareket : NetworkBehaviour
     void Update()
     {
         if (!IsOwner) return;
+        if (OyunDurumu.GeriSayimda) return; // geri sayımda herkes yerinde dursun
 
         var k = Keyboard.current;
         if (k == null) return;
