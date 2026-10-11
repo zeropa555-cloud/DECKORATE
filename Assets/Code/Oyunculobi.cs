@@ -78,6 +78,10 @@ public class OyuncuLobi : NetworkBehaviour
         }
     }
 
+    // Lobi ekranındaki butonlar çağırır (klavyedeki R ve T ile aynı işi yapar)
+    public void HazirDegistirIstek() { if (IsOwner) HazirDegistirRpc(); }
+    public void TakimDegistirIstek() { if (IsOwner && OyunDurumu.TakimModu) TakimDegistirRpc(); }
+
     [Rpc(SendTo.Server)]
     void HazirDegistirRpc()
     {

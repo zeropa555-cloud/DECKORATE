@@ -182,43 +182,8 @@ public class OyunDurumu : NetworkBehaviour
     string hostIp;
     float kopyalandiBitis;
 
-    void OnGUI()
-    {
-        if (!IsSpawned) return;
-        GUI.depth = -10; // diğer yazıların üstünde çizilsin
+    // Bekleme odası, geri sayım ve duraklatma ekranları artık OyunHUD / LobiEkrani'nde (Canvas ile).
 
-        int boyut = Mathf.Max(18, Mathf.RoundToInt(Screen.height / 26f));
-        StilleriHazirla(boyut);
-
-        var ekran = new Rect(0, 0, Screen.width, Screen.height);
-
-        switch (asama.Value)
-        {
-            case OyunAsamasi.Bekleme:
-                GUI.DrawTexture(ekran, arkaPlan);
-                BeklemeEkrani(boyut);
-                break;
-
-            case OyunAsamasi.GeriSayim:
-                GUI.Label(ekran, kalan.Value.ToString(), buyukStil);
-                break;
-
-            case OyunAsamasi.Oynaniyor:
-                if (Time.time < baslaYazisiBitis) GUI.Label(ekran, Dil.T("basla"), buyukStil);
-
-                // Biri durdurmak isterse üstte oylama bandı çıkar
-                int durdurOy = OySayisi(o => o.durdur.Value);
-                if (durdurOy > 0)
-                    GUI.Label(new Rect(0, Screen.height * 0.02f, Screen.width, boyut * 1.8f),
-                        Dil.T("durdurma_oylamasi", durdurOy, OyuncuSayisi), bantStil);
-                break;
-
-            case OyunAsamasi.Durduruldu:
-                GUI.DrawTexture(ekran, arkaPlan);
-                DurdurulduEkrani(boyut);
-                break;
-        }
-    }
 
     void StilleriHazirla(int boyut)
     {

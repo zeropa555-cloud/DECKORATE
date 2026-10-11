@@ -26,7 +26,10 @@ public class KartSpawner : MonoBehaviour
         if (nm == null || !nm.IsServer) return;
 
         Vector2 sapma = Random.insideUnitCircle * 0.8f;
-        var kart = Instantiate(kartPrefab, konum + new Vector3(sapma.x, 2.5f, sapma.y), Quaternion.identity);
+        // Düşen kart her zaman arenanın içine insin (kenardan fırlatılan oyuncunun altını dışarı düşmesin)
+        float x = Mathf.Clamp(konum.x + sapma.x, -alan.x / 2f, alan.x / 2f);
+        float z = Mathf.Clamp(konum.z + sapma.y, -alan.y / 2f, alan.y / 2f);
+        var kart = Instantiate(kartPrefab, new Vector3(x, Mathf.Max(konum.y, 1f) + 2.5f, z), Quaternion.identity);
         kart.Spawn(true);
         kart.GetComponent<Kart>().renk.Value = renk; // Spawn'dan sonra yaz (yoksa Unity uyarı veriyor)
     }

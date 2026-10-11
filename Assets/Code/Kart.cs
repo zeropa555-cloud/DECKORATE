@@ -58,6 +58,16 @@ public class Kart : NetworkBehaviour
         if (!IsServer) return;
         if (!OyunDurumu.Oynaniyor) return; // duraklatmada havada asılı kalsın
 
+        // Güvenlik: arenanın dışında kalan kart aşağı düşüp yok olsun
+        var konum = transform.position;
+        if (Mathf.Abs(konum.x) > 10.2f || Mathf.Abs(konum.z) > 15.2f)
+        {
+            konum.y -= dusmeHizi * 2f * Time.deltaTime;
+            transform.position = konum;
+            if (konum.y < -8f) NetworkObject.Despawn();
+            return;
+        }
+
         // Düşme
         if (transform.position.y > yerYuksekligi)
         {

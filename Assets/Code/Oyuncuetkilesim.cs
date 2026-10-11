@@ -33,6 +33,10 @@ public class OyuncuEtkilesim : NetworkBehaviour
 
     OyuncuHareket hareket;
     float sonItme = -10f;
+    float sonItmeYerel = -10f; // sahibinin ekranında bekleme çubuğu için
+
+    // İtme yeniden hazır mı? (0 = yeni ittin, 1 = hazır). HUD'daki İT butonunun dolması için.
+    public float ItmeHazirOrani => Mathf.Clamp01((Time.time - sonItmeYerel) / itmeBekleme);
     float tutmaBitis;
 
     OyuncuLobi lobi;
@@ -43,11 +47,29 @@ public class OyuncuEtkilesim : NetworkBehaviour
         lobi = GetComponent<OyuncuLobi>();
     }
 
-    public override void OnNetworkSpawn() => Hepsi.Add(this);
+    // Tutma süresinin ne kadarı kaldı (1 = yeni tuttu, 0 = bırakmak üzere). Herkes kendi saatine göre hesaplar.
+    float tutmaBasladi = -1f;
+    public float TutmaKalanOrani => (Tutuluyor || TutuyorMu) && tutmaBasladi >= 0f
+        ? Mathf.Clamp01(1f - (Time.time - tutmaBasladi) / maxTutmaSuresi)
+        : 0f;
+
+    void TutmaDegisti(ulong eski, ulong yeni)
+    {
+        if (yeni != YOK) tutmaBasladi = Time.time;
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        Hepsi.Add(this);
+        tutan.OnValueChanged += TutmaDegisti;
+        tuttugum.OnValueChanged += TutmaDegisti;
+    }
 
     public override void OnNetworkDespawn()
     {
         Hepsi.Remove(this);
+        tutan.OnValueChanged -= TutmaDegisti;
+        tuttugum.OnValueChanged -= TutmaDegisti;
         if (!IsServer) return;
 
         // Oyundan çıkan biri varsa tutma bağlantısını temizle
@@ -68,7 +90,11 @@ public class OyuncuEtkilesim : NetworkBehaviour
         var k = Keyboard.current;
         if (k == null) return;
 
-        if (k.fKey.wasPressedThisFrame && !TutuyorMu) ItRpc();
+        if (k.fKey.wasPressedThisFrame && !TutuyorMu && ItmeHazirOrani >= 1f)
+        {
+            sonItmeYerel = Time.time;
+            ItRpc();
+        }
         if (k.gKey.wasPressedThisFrame)
         {
             if (TutuyorMu) FirlatRpc();

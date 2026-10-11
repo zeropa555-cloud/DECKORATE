@@ -28,6 +28,12 @@ public class OyuncuHareket : NetworkBehaviour
     float rakipEtkisiBitis;
     float dogmaZamani = -1f; // > 0 ise düştüm, bu zamanda yeniden doğacağım
 
+    // Görsel animasyonlar (sahibi yapar, NetworkTransform herkese gönderir)
+    Vector3 ilkOlcek = Vector3.one;
+    float popBitis = -1f;              // yeniden doğunca "pıt" diye büyüme
+    const float POP_SURESI = 0.4f;
+    const float KAYBOLMA_DERINLIGI = 7f; // zeminin bu kadar altına inince tamamen küçülüp kaybolur
+
     public bool Sersem => Time.time < sersemBitis;
     public bool Dustu => dogmaZamani > 0f;
 
@@ -36,6 +42,7 @@ public class OyuncuHareket : NetworkBehaviour
         // Karakterin rengini artık OyuncuLobi veriyor (2v2'de takım rengi)
         etkilesim = GetComponent<OyuncuEtkilesim>();
         netTransform = GetComponent<NetworkTransform>();
+        if (transform.localScale.sqrMagnitude > 0.01f) ilkOlcek = transform.localScale;
         if (IsOwner)
         {
             kamera = Camera.main;
@@ -65,25 +72,37 @@ public class OyuncuHareket : NetworkBehaviour
     void Update()
     {
         if (!IsOwner) return;
+        PopAnimasyonu();
         if (OyunDurumu.GeriSayimda || OyunDurumu.Durdu) return;
 
-        // Düştüysem süre dolunca doğma noktamda yeniden doğarım
+        // Düştüysem görünmezim, süre dolunca doğma noktamda yeniden doğarım
         if (Dustu)
         {
+            transform.localScale = Vector3.zero;
             if (Time.time >= dogmaZamani) YenidenDog();
             return;
         }
 
-        // Birisi beni tutuyorsa onun önünde havada dururum
+        // Birisi beni tutuyorsa onun önünde havada çırpınırım
         if (etkilesim != null && etkilesim.TutulmaKonumu(out var tutulmaYeri))
         {
-            transform.position = tutulmaYeri;
+            // Süre azaldıkça daha çok çırpın (kurtulmak üzere olduğunu herkes görsün)
+            float oran = etkilesim.TutmaKalanOrani;
+            float siddet = Mathf.Lerp(0.22f, 0.06f, oran);
+            float t = Time.time;
+            transform.position = tutulmaYeri + new Vector3(Mathf.Sin(t * 23f) * siddet,
+                                                           Mathf.Abs(Mathf.Sin(t * 11f)) * siddet, 0f);
+            transform.rotation = Quaternion.Euler(Mathf.Sin(t * 13f) * 15f, transform.eulerAngles.y,
+                                                  Mathf.Sin(t * 19f) * Mathf.Lerp(40f, 15f, oran));
             dikeyHiz = 0f;
             return;
         }
 
         Vector3 p = transform.position;
         bool havada = p.y <= yerY - 0.5f || dikeyHiz < 0f; // zaten düşmeye başladıysam
+
+        // Yerdeyken dik dur (tutulurken ya da düşerken yamulduysa düzelsin)
+        if (!havada) transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
 
         // İtilme / fırlatılma: yerdeyken sürtünmeyle yavaşlar, havadayken hızı korur
         if (itme.sqrMagnitude > 0.01f)
@@ -140,9 +159,13 @@ public class OyuncuHareket : NetworkBehaviour
         }
         else
         {
-            // Arenanın dışındayım: düşüyorum!
+            // Arenanın dışındayım: düşüyorum! Dönerek küçülüp kaybolurum.
             dikeyHiz -= yerCekimi * Time.deltaTime;
             p.y += dikeyHiz * Time.deltaTime;
+
+            transform.Rotate(new Vector3(260f, 540f, 180f) * Time.deltaTime, Space.World);
+            float derinlik = Mathf.Clamp01((yerY - p.y) / KAYBOLMA_DERINLIGI);
+            transform.localScale = ilkOlcek * (1f - derinlik * derinlik);
         }
 
         transform.position = p;
@@ -165,9 +188,22 @@ public class OyuncuHareket : NetworkBehaviour
             ? OyuncuSpawner.Instance.DogmaNoktasi(OwnerClientId)
             : new Vector3(0f, yerY, 0f);
 
-        // Teleport: diğer ekranlarda haritanın altından kayarak gelmesin, direkt ışınlansın
-        if (netTransform != null) netTransform.Teleport(dogma, transform.rotation, transform.localScale);
-        else transform.position = dogma;
+        // Teleport: diğer ekranlarda haritanın altından kayarak gelmesin, direkt ışınlansın.
+        // Sıfır boyutta doğup "pıt" diye büyüyerek ortaya çıkar.
+        var dik = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+        if (netTransform != null) netTransform.Teleport(dogma, dik, Vector3.zero);
+        else { transform.SetPositionAndRotation(dogma, dik); transform.localScale = Vector3.zero; }
+        popBitis = Time.time + POP_SURESI;
+    }
+
+    void PopAnimasyonu()
+    {
+        if (popBitis < 0f) return;
+        float t = Mathf.Clamp01(1f - (popBitis - Time.time) / POP_SURESI);
+        const float c1 = 1.70158f, c3 = c1 + 1f; // ease-out-back: biraz büyüyüp yerine oturur
+        float s = 1f + c3 * Mathf.Pow(t - 1f, 3f) + c1 * Mathf.Pow(t - 1f, 2f);
+        transform.localScale = ilkOlcek * Mathf.Max(0f, s);
+        if (t >= 1f) { transform.localScale = ilkOlcek; popBitis = -1f; }
     }
 
     Vector3 kameraHiz;
