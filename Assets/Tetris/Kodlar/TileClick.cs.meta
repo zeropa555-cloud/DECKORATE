@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 12557b84fc0bd734fa8f00f8ceb1a82e
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - kirmiziMat: {fileID: 2100000, guid: 19bec41f776dbeb44b057d1a03303317, type: 2}
+  - maviMat: {fileID: 2100000, guid: aff91e0ba86c0714191ef8bf085366b7, type: 2}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
