@@ -9,6 +9,8 @@ public class OdaKurulumPaneli : MonoBehaviour
     [SerializeField] BaglantiMenusu menu;
     [SerializeField] Image herkesTekButon;
     [SerializeField] Image takimButon;
+    [SerializeField] Image blokButon;
+    [SerializeField] Image blokAlanButon;
     [SerializeField] TMP_Text baglantiTuruYazi; // "ONLINE" / "LAN"
 
     static readonly Color SeciliRenk = new Color(0.20f, 0.62f, 0.38f);
@@ -52,9 +54,11 @@ public class OdaKurulumPaneli : MonoBehaviour
 
     void Yenile()
     {
-        bool takim = ModAyari.Secili == OyunModu.Takim2v2;
-        if (herkesTekButon != null) herkesTekButon.color = takim ? NormalRenk : SeciliRenk;
-        if (takimButon != null) takimButon.color = takim ? SeciliRenk : NormalRenk;
+        var secili = ModAyari.Secili;
+        if (herkesTekButon != null) herkesTekButon.color = secili == OyunModu.HerkesTek ? SeciliRenk : NormalRenk;
+        if (takimButon != null) takimButon.color = secili == OyunModu.Takim2v2 ? SeciliRenk : NormalRenk;
+        if (blokButon != null) blokButon.color = secili == OyunModu.BlokSavasi ? SeciliRenk : NormalRenk;
+        if (blokAlanButon != null) blokAlanButon.color = secili == OyunModu.BlokAlan ? SeciliRenk : NormalRenk;
         if (baglantiTuruYazi != null) baglantiTuruYazi.text = Dil.T(online ? "online_baslik" : "lan_baslik");
     }
 }

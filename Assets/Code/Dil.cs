@@ -44,6 +44,11 @@ public static class Dil
 
     public static string T(string anahtar, params object[] degerler) => string.Format(T(anahtar), degerler);
 
+    // Büyük harf: Türkçede "i" -> "İ" olsun (Yeşil -> YEŞİL)
+    public static string BuyukHarf(string s) => Aktif == DilSecimi.Turkce
+        ? s.ToUpper(new System.Globalization.CultureInfo("tr-TR"))
+        : s.ToUpperInvariant();
+
     // Türkçede yüzde işareti önde (%28), İngilizce ve Rusçada sonda (28%)
     public static string Yuzde(int deger) => Aktif == DilSecimi.Turkce ? "%" + deger : deger + "%";
 
@@ -122,6 +127,31 @@ public static class Dil
         { "mod_takim_acik",    new[] { "Kırmızı takım vs Mavi takım.\nTakım arkadaşını itemez, atamazsın.",
                                        "Red team vs Blue team.\nYou can't push or throw teammates.",
                                        "Красные против синих.\nСоюзника нельзя толкнуть или бросить." } },
+        { "mod_blok",          new[] { "BLOK PUAN",                             "BLOCK SCORE",                         "БЛОЧНЫЕ ОЧКИ" } },
+        { "mod_blok_acik",     new[] { "Parçaları koy, sırayı doldur!\nDolan sıra patlar, en çok\nrengi olan puanı alır.",
+                                       "Place pieces, fill a row!\nFull rows explode, the color\nwith the most tiles scores.",
+                                       "Ставь фигуры, заполняй ряд!\nПолный ряд взрывается,\nочки получает большинство." } },
+        { "mod_blok_alan",     new[] { "BLOK ALAN",                             "BLOCK AREA",                          "БЛОЧНАЯ ЗОНА" } },
+        { "mod_blok_alan_acik",new[] { "Blok oyunu, patlama yok!\nParçalarla tahtayı boya,\nen çok alanı kapan kazanır.",
+                                       "Block game, no explosions!\nPaint the board with pieces,\nmost area wins.",
+                                       "Блоки без взрывов!\nКрась поле фигурами,\nпобеждает большая площадь." } },
+        { "blok_ipucu_alan",   new[] { "[1] [2] [3] kart seç  •  [R] / sağ tık döndür  •  sol tık: koy  •  En çok alanı boyayan kazanır  •  Hayalet rakip karelerini çalar",
+                                       "[1] [2] [3] pick  •  [R] / right click rotate  •  left click: place  •  Most painted area wins  •  Ghost steals enemy tiles",
+                                       "[1] [2] [3] выбор  •  [R] / ПКМ поворот  •  ЛКМ: поставить  •  Побеждает большая площадь  •  Призрак крадёт клетки" } },
+        { "puan",              new[] { "{0} PUAN",                              "{0} PTS",                             "{0} ОЧК." } },
+        { "kombo",             new[] { "KOMBO x{0}!",                           "COMBO x{0}!",                         "КОМБО x{0}!" } },
+        { "blok_siradaki",     new[] { "SIRADAKİ",                              "NEXT",                                "ДАЛЕЕ" } },
+        { "blok_hayalet",      new[] { "HAYALET",                               "GHOST",                               "ПРИЗРАК" } },
+        { "blok_ipucu",        new[] { "[1] [2] [3] kart seç  •  [R] / sağ tık döndür  •  sol tık: koy  •  Dolan sıra patlar: en çok rengi olan +100  •  Hayalet rakip karelerini çalar",
+                                       "[1] [2] [3] pick  •  [R] / right click rotate  •  left click: place  •  Full row explodes: majority color +100  •  Ghost steals enemy tiles",
+                                       "[1] [2] [3] выбор  •  [R] / ПКМ поворот  •  ЛКМ: поставить  •  Полный ряд: большинство +100  •  Призрак крадёт клетки" } },
+        { "sure",              new[] { "SÜRE  {0}",                             "TIME  {0}",                           "ВРЕМЯ  {0}" } },
+        { "mac_bitti",         new[] { "MAÇ BİTTİ",                             "MATCH OVER",                          "МАТЧ ОКОНЧЕН" } },
+        { "kazandi",           new[] { "{0} KAZANDI!",                          "{0} WINS!",                           "{0} ПОБЕДИЛ!" } },
+        { "berabere",          new[] { "BERABERE!",                             "DRAW!",                               "НИЧЬЯ!" } },
+        { "kazandin",          new[] { "TEBRİKLER, KAZANDIN!",                  "YOU WON!",                            "ТЫ ПОБЕДИЛ!" } },
+        { "kaybettin",         new[] { "Bir dahakine!",                         "Next time!",                          "В следующий раз!" } },
+        { "menuye_don_btn",    new[] { "MENÜYE DÖN",                            "BACK TO MENU",                        "В МЕНЮ" } },
         { "kur",               new[] { "KUR",                                   "CREATE",                              "СОЗДАТЬ" } },
         { "iptal",             new[] { "İPTAL",                                 "CANCEL",                              "ОТМЕНА" } },
         { "mod_satiri",        new[] { "Mod: {0}",                              "Mode: {0}",                           "Режим: {0}" } },

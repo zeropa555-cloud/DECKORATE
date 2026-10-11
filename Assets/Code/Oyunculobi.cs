@@ -25,6 +25,7 @@ public class OyuncuLobi : NetworkBehaviour
     public int Numara => (int)OwnerClientId + 1;
 
     byte uygulananRenk = 255;
+    bool gizliMi;
 
     public override void OnNetworkSpawn()
     {
@@ -49,6 +50,14 @@ public class OyuncuLobi : NetworkBehaviour
     void Update()
     {
         // Renk değişince (takım değişti, mod geldi) karakterin rengini güncelle
+        // Blok modunda karakterler görünmez (sadece tahta var)
+        bool gizli = OyunDurumu.BlokModu;
+        if (gizli != gizliMi)
+        {
+            gizliMi = gizli;
+            foreach (var rend in GetComponentsInChildren<Renderer>(true)) rend.enabled = !gizli;
+        }
+
         byte r = Renk;
         if (r != uygulananRenk)
         {
@@ -70,6 +79,10 @@ public class OyuncuLobi : NetworkBehaviour
         else if (OyunDurumu.GeriSayimda)
         {
             if (k.rKey.wasPressedThisFrame) HazirDegistirRpc();
+        }
+        else if (OyunDurumu.Bitti)
+        {
+            if (k.escapeKey.wasPressedThisFrame) OyunYonetici.Instance?.MenuyeDon(); // maç bitti, çıkmak serbest
         }
         else if (OyunDurumu.Oynaniyor || OyunDurumu.Durdu)
         {

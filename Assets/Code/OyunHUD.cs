@@ -14,7 +14,14 @@ public class OyunHUD : MonoBehaviour
     static readonly Color PanelRengi = new Color(0.06f, 0.08f, 0.18f, 0.85f);
     static readonly Color SoluYazi = new Color(0.65f, 0.70f, 0.85f);
 
-    CanvasGroup grup, duraklatGrup;
+    CanvasGroup grup, duraklatGrup, bitisGrup;
+    GameObject kartPaneliGo;
+    TMP_Text sureYazi;
+
+    // Maç sonu ekranı
+    Transform bitisKatmani;
+    TMP_Text bBaslik, bKazanan, bAlt, bSatirlar, bButonYazi;
+    float bitisGirisi;
     Transform oyunKatmani, duraklatKatmani;
 
     // Tutma süresi çubuğu
@@ -97,6 +104,19 @@ public class OyunHUD : MonoBehaviour
         OylamaBandiKur();
         DuraklatmaEkraniKur();
 
+        // Maç süresi (skor çubuğunun altında)
+        sureYazi = Yazi(oyunKatmani, "", 34, TextAlignmentOptions.Center, Color.white);
+        sureYazi.fontStyle = FontStyles.Bold;
+        sureYazi.outlineWidth = 0.2f;
+        sureYazi.outlineColor = new Color32(0, 0, 0, 180);
+        Sabitle(sureYazi.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(400, 44));
+
+        BitisEkraniKur();
+
+        // Blok Savaşı arayüzü ve girdisi
+        gameObject.AddComponent<BlokHUD>();
+        gameObject.AddComponent<BlokKontrol>();
+
         // Bekleme odası + geri sayım ekranı (aynı canvas'ta, en üstte)
         gameObject.AddComponent<LobiEkrani>();
     }
@@ -128,6 +148,7 @@ public class OyunHUD : MonoBehaviour
     void KartPaneliKur()
     {
         var panel = Kutu("KartPaneli", oyunKatmani, PanelRengi);
+        kartPaneliGo = panel.gameObject;
         Sabitle(panel.rectTransform, new Vector2(0, 0), new Vector2(30, 30), new Vector2(330, 190));
 
         (kartKart, kartSayi, kartTus, kartRt) = KartKutusu(panel.transform, new Vector2(-80, 12), Color.white);
@@ -230,8 +251,23 @@ public class OyunHUD : MonoBehaviour
 
         BenimOyuncumuBul();
 
+        // Maç sonu ekranı
+        bool bitti = OyunDurumu.Bitti;
+        if (bitti && bitisGrup.alpha <= 0f) bitisGirisi = Time.unscaledTime;
+        bitisGrup.alpha = Mathf.MoveTowards(bitisGrup.alpha, bitti ? 1f : 0f, Time.unscaledDeltaTime * 3f);
+        bitisGrup.blocksRaycasts = bitti;
+        bitisGrup.interactable = bitti;
+        if (bitisGrup.alpha > 0f) BitisEkraniniGuncelle();
+
         if (grup.alpha > 0f)
         {
+            // Blok modunda arena kartları ve İT/TUT yok
+            bool blok = OyunDurumu.BlokModu;
+            kartPaneliGo.SetActive(!blok);
+            itCip.rt.gameObject.SetActive(!blok);
+            tutCip.rt.gameObject.SetActive(!blok);
+            SureyiGuncelle();
+
             SkoruGuncelle();
             KartlariGuncelle();
             AksiyonlariGuncelle();
@@ -241,6 +277,114 @@ public class OyunHUD : MonoBehaviour
         }
 
         if (duraklatGrup.alpha > 0f) DuraklatmaEkraniniGuncelle();
+    }
+
+    // ------------------------------------------------------------------ maç süresi
+    void SureyiGuncelle()
+    {
+        var d = OyunDurumu.Instance;
+        if (d == null || !(OyunDurumu.Oynaniyor || OyunDurumu.Durdu)) { sureYazi.text = ""; return; }
+
+        int saniye = Mathf.CeilToInt(d.kalanSure.Value);
+        string metin = $"{saniye / 60:00}:{saniye % 60:00}";
+        bool son10 = saniye <= 10;
+        sureYazi.text = Dil.T("sure", metin);
+        sureYazi.color = son10 ? new Color(1f, 0.35f, 0.3f) : Color.white;
+        // Son 10 saniyede nabız gibi atsın
+        sureYazi.transform.localScale = Vector3.one * (son10 ? 1f + Mathf.Abs(Mathf.Sin(Time.time * 6f)) * 0.15f : 1f);
+    }
+
+    // ------------------------------------------------------------------ maç sonu
+    void BitisEkraniKur()
+    {
+        bitisKatmani = Katman("BitisKatmani", out bitisGrup);
+        bitisGrup.alpha = 0f;
+
+        var karartma = Kutu("Karartma", bitisKatmani, new Color(0.03f, 0.04f, 0.10f, 0.9f));
+        Doldur(karartma.rectTransform);
+        karartma.raycastTarget = true; // arkadaki şeylere tıklanmasın
+
+        bBaslik = Yazi(bitisKatmani, "", 40, TextAlignmentOptions.Center, SoluYazi);
+        Sabitle(bBaslik.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 330), new Vector2(1200, 60));
+
+        bKazanan = Yazi(bitisKatmani, "", 120, TextAlignmentOptions.Center, Color.white);
+        bKazanan.fontStyle = FontStyles.Bold;
+        bKazanan.outlineWidth = 0.15f;
+        bKazanan.outlineColor = new Color32(0, 0, 0, 200);
+        Sabitle(bKazanan.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 210), new Vector2(1800, 170));
+
+        bAlt = Yazi(bitisKatmani, "", 40, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.3f));
+        bAlt.fontStyle = FontStyles.Bold;
+        Sabitle(bAlt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1200, 60));
+
+        bSatirlar = Yazi(bitisKatmani, "", 38, TextAlignmentOptions.Top, Color.white);
+        Sabitle(bSatirlar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1000, 260));
+
+        // Menüye dön butonu (tıklanabilir)
+        var btnImg = Kutu("MenuButon", bitisKatmani, new Color(0.20f, 0.45f, 0.90f));
+        btnImg.raycastTarget = true;
+        Sabitle(btnImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(420, 90));
+        var btn = btnImg.gameObject.AddComponent<Button>();
+        btn.targetGraphic = btnImg;
+        btnImg.gameObject.AddComponent<ButonEfekt>();
+        btn.onClick.AddListener(() => OyunYonetici.Instance?.MenuyeDon());
+        bButonYazi = Yazi(btnImg.transform, "", 36, TextAlignmentOptions.Center, Color.white);
+        bButonYazi.fontStyle = FontStyles.Bold;
+        Doldur(bButonYazi.rectTransform);
+    }
+
+    void BitisEkraniniGuncelle()
+    {
+        var grid = BoyaGrid.Instance;
+        int toplam = grid != null ? grid.ToplamKaro : 1;
+
+        // Renk (oyuncu ya da takım) başına boyanan kare
+        var renkler = new List<byte>();
+        foreach (var o in OyuncuLobi.Hepsi) if (!renkler.Contains(o.Renk)) renkler.Add(o.Renk);
+        renkler.Sort((a, b) => OyunDurumu.Skor(b).CompareTo(OyunDurumu.Skor(a)));
+
+        int bir = renkler.Count > 0 ? OyunDurumu.Skor(renkler[0]) : 0;
+        int iki = renkler.Count > 1 ? OyunDurumu.Skor(renkler[1]) : -1;
+        bool berabere = renkler.Count > 1 && bir == iki;
+
+        bBaslik.text = Dil.T("mac_bitti");
+
+        if (berabere || renkler.Count == 0)
+        {
+            bKazanan.text = Dil.T("berabere");
+            bKazanan.color = Color.white;
+            bAlt.text = "";
+        }
+        else
+        {
+            byte kazanan = renkler[0];
+            string ad = OyunDurumu.TakimModu ? Dil.T(kazanan == 1 ? "takim_kirmizi" : "takim_mavi")
+                                             : Dil.BuyukHarf(Renkler.Isim(kazanan));
+            bKazanan.text = Dil.T("kazandi", ad);
+            bKazanan.color = Renkler.Al(kazanan);
+            bool benKazandim = benimLobi != null && benimLobi.Renk == kazanan;
+            bAlt.text = Dil.T(benKazandim ? "kazandin" : "kaybettin");
+        }
+
+        // Kazanan yazısı ekrana "pat" diye otursun, sonra hafifçe nefes alsın
+        float t = Mathf.Clamp01((Time.unscaledTime - bitisGirisi) / 0.6f);
+        const float c1 = 1.70158f, c3 = c1 + 1f;
+        float giris = 1f + c3 * Mathf.Pow(t - 1f, 3f) + c1 * Mathf.Pow(t - 1f, 2f);
+        bKazanan.transform.localScale = Vector3.one * (giris * (1f + Mathf.Sin(Time.unscaledTime * 2.5f) * 0.03f));
+
+        var sb = new System.Text.StringBuilder();
+        foreach (var r in renkler)
+        {
+            int n = grid != null ? grid.Say(r) : 0;
+            string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(r));
+            string ad = OyunDurumu.TakimModu ? Dil.T(r == 1 ? "takim_kirmizi" : "takim_mavi") : Renkler.Isim(r);
+            if (OyunDurumu.PuanModu)
+                sb.Append($"<color=#{hex}>■  <b>{ad}</b></color>    <b>{Dil.T("puan", OyuncuKartlar.RenkPuani(r))}</b>\n");
+            else
+                sb.Append($"<color=#{hex}>■  <b>{ad}</b></color>    <b>{Dil.Yuzde(n * 100 / toplam)}</b>   <color=#889>{Dil.T("karo", n)}</color>\n");
+        }
+        bSatirlar.text = sb.ToString();
+        bButonYazi.text = Dil.T("menuye_don_btn");
     }
 
     // ------------------------------------------------------------------ tutma süresi
@@ -279,7 +423,7 @@ public class OyunHUD : MonoBehaviour
     {
         var bant = Kutu("OylamaBandi", oyunKatmani, new Color(0.06f, 0.08f, 0.18f, 0.92f));
         oylamaBant = bant.rectTransform;
-        Sabitle(oylamaBant, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(900, 50)); // skor çubuğunun altında
+        Sabitle(oylamaBant, new Vector2(0.5f, 1), new Vector2(0, -142), new Vector2(900, 50)); // süre yazısının altında
         oylamaYazi = Yazi(oylamaBant, "", 26, TextAlignmentOptions.Center, Color.white);
         Doldur(oylamaYazi.rectTransform);
     }
@@ -392,9 +536,18 @@ public class OyunHUD : MonoBehaviour
             string ad = OyunDurumu.TakimModu ? Dil.T("oyuncu_n", o.Numara) : Renkler.Isim(o.Renk);
             s.isim.text = ad + (o.IsOwner ? $"  <size=22><color=#aab>{Dil.T("sen")}</color></size>" : "");
             s.isim.color = renk;
-            s.dolgu.anchorMax = new Vector2(Mathf.Clamp01((float)n / toplam * 2.5f), 1f); // %40 = dolu çubuk
+            if (OyunDurumu.PuanModu)
+            {
+                int p = OyuncuKartlar.RenkPuani(o.Renk);
+                s.dolgu.anchorMax = new Vector2(Mathf.Clamp01(p / 1000f), 1f); // 1000 puan = dolu çubuk
+                s.yuzde.text = p.ToString();
+            }
+            else
+            {
+                s.dolgu.anchorMax = new Vector2(Mathf.Clamp01((float)n / toplam * 2.5f), 1f); // %40 = dolu çubuk
+                s.yuzde.text = Dil.Yuzde(n * 100 / toplam);
+            }
             s.dolguImg.color = renk;
-            s.yuzde.text = Dil.Yuzde(n * 100 / toplam);
 
             bool devamOyu = !o.durdur.Value, cikisOyu = o.cikis.Value;
             if (devamOyu) devam++;
@@ -462,7 +615,8 @@ public class OyunHUD : MonoBehaviour
         // Çubuk: boyanmış alanın kimde ne kadar olduğu. Hiç boya yoksa eşit böl.
         int toplamBoyali = 0;
         var sayilar = new int[renkler.Count];
-        for (int i = 0; i < renkler.Count; i++) { sayilar[i] = grid.Say(renkler[i]); toplamBoyali += sayilar[i]; }
+        bool blok = OyunDurumu.PuanModu;
+        for (int i = 0; i < renkler.Count; i++) { sayilar[i] = OyunDurumu.Skor(renkler[i]); toplamBoyali += sayilar[i]; }
 
         float x = 0f;
         for (int i = 0; i < dilimler.Count; i++)
@@ -481,7 +635,8 @@ public class OyunHUD : MonoBehaviour
 
             int yuzde = sayilar[i] * 100 / Mathf.Max(1, grid.ToplamKaro);
             bool benimki = benimLobi != null && benimLobi.Renk == renk;
-            yazi.text = pay < 0.09f ? "" : (benimki ? "► " : "") + Dil.Yuzde(yuzde); // çok dar dilimde yazı taşmasın
+            string deger = blok ? sayilar[i].ToString() : Dil.Yuzde(yuzde); // blokta puan, diğerlerinde yüzde
+            yazi.text = pay < 0.09f ? "" : (benimki ? "► " : "") + deger; // çok dar dilimde yazı taşmasın
         }
     }
 

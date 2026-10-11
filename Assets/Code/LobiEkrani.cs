@@ -157,8 +157,10 @@ public class LobiEkrani : MonoBehaviour
     {
         bool takim = OyunDurumu.TakimModu;
         odaAdi.text = BaglantiMenusu.OdaAdi ?? "";
-        modYazi.text = Dil.T(takim ? "mod_takim" : "mod_herkes");
-        modCip.color = takim ? Mor : new Color(0.15f, 0.55f, 0.62f);
+        modYazi.text = Dil.T(OyunDurumu.ModAnahtari);
+        modCip.color = takim ? Mor
+                     : OyunDurumu.BlokModu ? new Color(0.85f, 0.45f, 0.15f)
+                     : new Color(0.15f, 0.55f, 0.62f);
 
         // Online: kod herkese, LAN: IP sadece host'a
         string kod = BaglantiMenusu.KatilmaKodu;

@@ -73,7 +73,8 @@ public class OyuncuHareket : NetworkBehaviour
     {
         if (!IsOwner) return;
         PopAnimasyonu();
-        if (OyunDurumu.GeriSayimda || OyunDurumu.Durdu) return;
+        if (OyunDurumu.GeriSayimda || OyunDurumu.Durdu || OyunDurumu.Bitti) return;
+        if (OyunDurumu.BlokModu) return; // blok modunda karakter yürümez
 
         // Düştüysem görünmezim, süre dolunca doğma noktamda yeniden doğarım
         if (Dustu)
@@ -211,6 +212,16 @@ public class OyuncuHareket : NetworkBehaviour
     void LateUpdate()
     {
         if (!IsOwner || kamera == null) return;
+
+        // Blok modunda kamera sabit: bütün tahtayı yukarıdan görür
+        if (OyunDurumu.BlokModu)
+        {
+            BlokKamerasiniHesapla(out var hedefKonum, out var hedefDonus);
+            kamera.transform.position = Vector3.SmoothDamp(kamera.transform.position, hedefKonum, ref kameraHiz, 0.3f);
+            kamera.transform.rotation = Quaternion.Slerp(kamera.transform.rotation, hedefDonus,
+                1f - Mathf.Exp(-6f * Time.deltaTime));
+            return;
+        }
         Vector3 hedef = transform.position;
         hedef.y = Mathf.Max(hedef.y, 0f); // düşerken kamera aşağı inmesin, düşüşü izle
 
@@ -218,6 +229,63 @@ public class OyuncuHareket : NetworkBehaviour
         kamera.transform.position = Vector3.SmoothDamp(kamera.transform.position, hedef + kameraOfset,
                                                        ref kameraHiz, 0.12f);
         kamera.transform.rotation = Quaternion.LookRotation(-kameraOfset.normalized + Vector3.up * 0.05f);
+    }
+
+    // ---------------- Blok modu kamerası ----------------
+    // Tahtanın TAMAMI ekranın sol paneli ve üst skor çubuğu dışında kalan boşluğa sığsın diye
+    // kamerayı hesaplar. Ekran boyutu değişince yeniden hesaplanır.
+    [SerializeField, Range(45f, 89f)] float blokKameraAcisi = 68f;               // 90 = tam tepeden
+    [SerializeField] Rect blokEkranAlani = new Rect(0.35f, 0.09f, 0.62f, 0.76f);  // tahtanın sığacağı ekran bölgesi (0-1)
+
+    Vector3 blokKamKonum; Quaternion blokKamDonus;
+    int blokKamEn = -1, blokKamBoy = -1;
+    float blokKamFov = -1f;
+
+    void BlokKamerasiniHesapla(out Vector3 konum, out Quaternion donus)
+    {
+        var grid = BoyaGrid.Instance;
+        if (grid == null) { konum = new Vector3(0f, 31f, -9f); donus = Quaternion.Euler(70f, 0f, 0f); return; }
+
+        if (Screen.width == blokKamEn && Screen.height == blokKamBoy && Mathf.Approximately(kamera.fieldOfView, blokKamFov))
+        { konum = blokKamKonum; donus = blokKamDonus; return; }
+        blokKamEn = Screen.width; blokKamBoy = Screen.height; blokKamFov = kamera.fieldOfView;
+
+        // Tahtanın dört köşesi (+ kenar payı)
+        float h = grid.HucreBoyutu, pay = h * 0.8f;
+        Vector3 a = grid.HucreDunya(0, 0) - new Vector3(h * 0.5f + pay, 0f, h * 0.5f + pay);
+        Vector3 b = grid.HucreDunya(grid.Genislik - 1, grid.Yukseklik - 1) + new Vector3(h * 0.5f + pay, 0f, h * 0.5f + pay);
+        var koseler = new[] { new Vector3(a.x, 0f, a.z), new Vector3(b.x, 0f, a.z), new Vector3(a.x, 0f, b.z), new Vector3(b.x, 0f, b.z) };
+        Vector3 merkez = (a + b) * 0.5f; merkez.y = 0f;
+
+        donus = Quaternion.Euler(blokKameraAcisi, 0f, 0f);
+        Vector3 ileri = donus * Vector3.forward, sag = donus * Vector3.right, yukari = donus * Vector3.up;
+
+        // Geçici olarak kamerayı oynatıp köşelerin ekrandaki yerine bakarak birkaç adımda sığdır
+        var eskiKonum = kamera.transform.position; var eskiDonus = kamera.transform.rotation;
+        kamera.transform.rotation = donus;
+        float mesafe = 40f; Vector2 kaydir = Vector2.zero;
+        Vector2 hedefMerkez = blokEkranAlani.center;
+        for (int i = 0; i < 12; i++)
+        {
+            kamera.transform.position = merkez - ileri * mesafe + sag * kaydir.x + yukari * kaydir.y;
+            Vector2 min = new Vector2(9f, 9f), max = new Vector2(-9f, -9f);
+            foreach (var k in koseler)
+            {
+                Vector3 v = kamera.WorldToViewportPoint(k);
+                min = Vector2.Min(min, v); max = Vector2.Max(max, v);
+            }
+            Vector2 boyut = max - min;
+            float oran = Mathf.Max(boyut.x / blokEkranAlani.width, boyut.y / blokEkranAlani.height);
+            mesafe *= Mathf.Lerp(1f, oran, 0.8f);
+            // Görüntünün merkezini hedef bölgenin merkezine kaydır (ekrandaki farkı dünya birimine çevir)
+            Vector2 fark = (min + max) * 0.5f - hedefMerkez;
+            float yukseklikBirim = 2f * mesafe * Mathf.Tan(kamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            kaydir += new Vector2(fark.x * yukseklikBirim * kamera.aspect, fark.y * yukseklikBirim) * 0.9f;
+        }
+        konum = merkez - ileri * mesafe + sag * kaydir.x + yukari * kaydir.y;
+        kamera.transform.position = eskiKonum; kamera.transform.rotation = eskiDonus;
+
+        blokKamKonum = konum; blokKamDonus = donus;
     }
 
     // Kendi karakterinin altında beyaz bir halka: kalabalıkta kendini hemen bul

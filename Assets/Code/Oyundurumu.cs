@@ -1,7 +1,7 @@
 using Unity.Netcode;
 using UnityEngine;
 
-public enum OyunAsamasi : byte { Bekleme, GeriSayim, Oynaniyor, Durduruldu }
+public enum OyunAsamasi : byte { Bekleme, GeriSayim, Oynaniyor, Durduruldu, Bitti }
 
 // DECKORATE - Oyun akışı
 // Bekleme: en az 2 oyuncu + herkes [R] ile hazır -> 3-2-1 -> Oynaniyor
@@ -15,10 +15,35 @@ public class OyunDurumu : NetworkBehaviour
     public const int MAX_OYUNCU = 4;
 
     [SerializeField] int geriSayimSuresi = 3;
+    [SerializeField] float macSuresi = 120f;   // normal modlarda maç süresi (saniye)
+    [SerializeField] float blokSuresi = 105f;  // Blok Savaşı süresi (01:45)
 
     public NetworkVariable<OyunAsamasi> asama = new NetworkVariable<OyunAsamasi>(OyunAsamasi.Bekleme);
     public NetworkVariable<int> kalan = new NetworkVariable<int>(0);
     public NetworkVariable<OyunModu> mod = new NetworkVariable<OyunModu>(OyunModu.HerkesTek);
+    public NetworkVariable<float> kalanSure = new NetworkVariable<float>(0f); // maçın kalan süresi
+
+    // Blok oyunu (iki çeşidi de): kartlar elde, enerjiyle parça koyulur
+    public static bool BlokModu => Instance != null &&
+        (Instance.mod.Value == OyunModu.BlokSavasi || Instance.mod.Value == OyunModu.BlokAlan);
+    // Puanlı blok: dolan sıra patlar, puan kazanılır (BlokAlan'da sıra patlamaz, alan sayılır)
+    public static bool PuanModu => Instance != null && Instance.mod.Value == OyunModu.BlokSavasi;
+    public static bool Bitti => Instance != null && Instance.asama.Value == OyunAsamasi.Bitti;
+
+    // Bir rengin skoru: Blok Savaşı'nda patlatma puanı, diğer modlarda boyadığı kare sayısı
+    public static int Skor(byte renk)
+    {
+        if (PuanModu) return OyuncuKartlar.RenkPuani(renk);
+        var grid = BoyaGrid.Instance;
+        return grid != null ? grid.Say(renk) : 0;
+    }
+
+    // Modun Dil anahtarı (lobide, HUD'da gösterilir)
+    public static string ModAnahtari => Instance == null ? "mod_herkes"
+        : Instance.mod.Value == OyunModu.Takim2v2 ? "mod_takim"
+        : Instance.mod.Value == OyunModu.BlokSavasi ? "mod_blok"
+        : Instance.mod.Value == OyunModu.BlokAlan ? "mod_blok_alan"
+        : "mod_herkes";
 
     public static bool TakimModu => Instance != null && Instance.mod.Value == OyunModu.Takim2v2;
 
@@ -28,6 +53,7 @@ public class OyunDurumu : NetworkBehaviour
     public static bool Beklemede => Instance != null && Instance.asama.Value == OyunAsamasi.Bekleme;
 
     float sayac;
+    float sunucuKalan;   // sunucudaki gerçek kalan süre (ağa 0.25 sn'de bir yazılır)
     float baslaYazisiBitis;
     bool cikiliyor;
 
@@ -81,6 +107,7 @@ public class OyunDurumu : NetworkBehaviour
         else if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.GeriSayim) OyunSesi.Cal(OyunSesi.Tur.Basla);
         else if (yeni == OyunAsamasi.Durduruldu) ArayuzSesi.Cal(ArayuzSesi.Tur.Ac);
         else if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.Durduruldu) ArayuzSesi.Cal(ArayuzSesi.Tur.Kapa);
+        else if (yeni == OyunAsamasi.Bitti) OyunSesi.Cal(OyunSesi.Tur.Basla);
 
         // Sadece maç başında "BAŞLA!" yaz, duraklatmadan dönünce yazma
         if (yeni == OyunAsamasi.Oynaniyor && eski == OyunAsamasi.GeriSayim)
@@ -117,11 +144,26 @@ public class OyunDurumu : NetworkBehaviour
                 {
                     sayac = 1f;
                     kalan.Value--;
-                    if (kalan.Value <= 0) asama.Value = OyunAsamasi.Oynaniyor;
+                    if (kalan.Value <= 0)
+                    {
+                        sunucuKalan = BlokModu ? blokSuresi : macSuresi;
+                        kalanSure.Value = sunucuKalan;
+                        asama.Value = OyunAsamasi.Oynaniyor;
+                    }
                 }
                 break;
 
             case OyunAsamasi.Oynaniyor:
+                // Maç süresi
+                sunucuKalan -= Time.deltaTime;
+                if (Mathf.Abs(kalanSure.Value - sunucuKalan) > 0.25f || sunucuKalan <= 0f)
+                    kalanSure.Value = Mathf.Max(0f, sunucuKalan);
+                if (sunucuKalan <= 0f)
+                {
+                    asama.Value = OyunAsamasi.Bitti; // süre bitti: kazanan ekranı
+                    break;
+                }
+
                 if (OySayisi(o => o.durdur.Value) == OyuncuSayisi && OyuncuSayisi > 0)
                 {
                     foreach (var o in OyuncuLobi.Hepsi) o.cikis.Value = false;

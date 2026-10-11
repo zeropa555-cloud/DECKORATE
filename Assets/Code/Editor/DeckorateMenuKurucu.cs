@@ -231,23 +231,25 @@ public static class DeckorateMenuKurucu
         kart.anchorMax = Vector2.one;
         kart.sizeDelta = Vector2.zero;
 
-        var kurKutu = Kutu("KurulumKutu", kart, Vector2.zero, new Vector2(960, 640), KartRengi, kaynak.standard).transform;
+        var kurKutu = Kutu("KurulumKutu", kart, Vector2.zero, new Vector2(1340, 640), KartRengi, kaynak.standard).transform;
         Yazi("KurulumBaslik", kurKutu, "@oyun_modu", 48, new Vector2(0, 255), new Vector2(900, 70), Color.white, true);
         var turYazi = Yazi("BaglantiTuru", kurKutu, "ONLINE", 26, new Vector2(0, 205), new Vector2(900, 40), SoluYazi);
 
         Button ModKarti(string ad, string baslikAnahtar, string aciklamaAnahtar, float x)
         {
-            var b = Buton(ad, kurKutu, baslikAnahtar, new Vector2(x, 20), new Vector2(420, 280), new Color(0.20f, 0.25f, 0.43f));
+            var b = Buton(ad, kurKutu, baslikAnahtar, new Vector2(x, 20), new Vector2(300, 280), new Color(0.20f, 0.25f, 0.43f));
             var baslik = b.GetComponentInChildren<TextMeshProUGUI>();
-            baslik.fontSize = 42;
+            baslik.fontSize = 34;
             baslik.alignment = TextAlignmentOptions.Top;
             baslik.margin = new Vector4(10, 40, 10, 0);
-            var aciklama = Yazi(ad + "Aciklama", b.transform, aciklamaAnahtar, 24, new Vector2(0, -45), new Vector2(380, 130),
+            var aciklama = Yazi(ad + "Aciklama", b.transform, aciklamaAnahtar, 21, new Vector2(0, -45), new Vector2(275, 140),
                                 new Color(0.85f, 0.88f, 0.95f));
             return b;
         }
-        var herkesBtn = ModKarti("ModHerkesTek", "@mod_herkes", "@mod_herkes_acik", -225);
-        var takimBtn = ModKarti("ModTakim", "@mod_takim", "@mod_takim_acik", 225);
+        var herkesBtn = ModKarti("ModHerkesTek", "@mod_herkes", "@mod_herkes_acik", -480);
+        var takimBtn = ModKarti("ModTakim", "@mod_takim", "@mod_takim_acik", -160);
+        var blokBtn = ModKarti("ModBlok", "@mod_blok", "@mod_blok_acik", 160);
+        var blokAlanBtn = ModKarti("ModBlokAlan", "@mod_blok_alan", "@mod_blok_alan_acik", 480);
 
         var kurBtn = Buton("KurButon", kurKutu, "@kur", new Vector2(-140, -240), new Vector2(260, 80), Yesil);
         var iptalBtn = Buton("IptalButon", kurKutu, "@iptal", new Vector2(140, -240), new Vector2(260, 80), new Color(0.35f, 0.38f, 0.50f));
@@ -257,11 +259,15 @@ public static class DeckorateMenuKurucu
         soKur.FindProperty("menu").objectReferenceValue = menu;
         soKur.FindProperty("herkesTekButon").objectReferenceValue = herkesBtn.GetComponent<Image>();
         soKur.FindProperty("takimButon").objectReferenceValue = takimBtn.GetComponent<Image>();
+        soKur.FindProperty("blokButon").objectReferenceValue = blokBtn.GetComponent<Image>();
+        soKur.FindProperty("blokAlanButon").objectReferenceValue = blokAlanBtn.GetComponent<Image>();
         soKur.FindProperty("baglantiTuruYazi").objectReferenceValue = turYazi;
         soKur.ApplyModifiedProperties();
 
         UnityEventTools.AddIntPersistentListener(herkesBtn.onClick, kurulum.ModSec, 0);
         UnityEventTools.AddIntPersistentListener(takimBtn.onClick, kurulum.ModSec, 1);
+        UnityEventTools.AddIntPersistentListener(blokBtn.onClick, kurulum.ModSec, 2);
+        UnityEventTools.AddIntPersistentListener(blokAlanBtn.onClick, kurulum.ModSec, 3);
         UnityEventTools.AddPersistentListener(kurBtn.onClick, kurulum.Kur);
         UnityEventTools.AddPersistentListener(iptalBtn.onClick, kurulum.Kapat);
 

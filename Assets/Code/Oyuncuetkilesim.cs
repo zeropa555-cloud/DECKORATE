@@ -84,7 +84,7 @@ public class OyuncuEtkilesim : NetworkBehaviour
     {
         if (IsServer) SunucuKontrol();
 
-        if (!IsOwner || !OyunDurumu.Oynaniyor) return;
+        if (!IsOwner || !OyunDurumu.Oynaniyor || OyunDurumu.BlokModu) return; // blok modunda itme/tutma yok
         if (Tutuluyor || (hareket != null && hareket.Sersem)) return;
 
         var k = Keyboard.current;
