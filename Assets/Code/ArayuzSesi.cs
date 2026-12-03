@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · ArayuzSesi.cs
+// Mekanik: Arayüz sesleri: tıklama, üstüne gelme, panel açma/kapama; Resources/Sesler'den adıyla
+//          yüklenir.
+// Neden:   Hiçbir şey bağlamadan her butona ses vermek ve menüye dokunsal his katmak için.
+// ============================================================================
+
 using UnityEngine;
 
 // DECKORATE - Arayüz sesleri (tıklama, üstüne gelme, panel açma/kapama)

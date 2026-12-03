@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Odalistesi.cs
+// Mekanik: Açık online odaların listesi: her 5 saniyede yenilenir; oda adı, kişi sayısı ve KATIL
+//          butonu.
+// Neden:   Kod paylaşmadan da açık bir odaya katılabilmek için.
+// ============================================================================
+
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;

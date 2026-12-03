@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Oyunculobi.cs
+// Mekanik: Oyuncunun hazır durumu, takımı, rengi, logosu ve oyları: [R] hazır, [T] takım değiştir,
+//          [ESC] durdurma oyu, [Q] çıkış oyu.
+// Neden:   Online oyunda tek kişinin oyunu durduramaması için kararlar oylamayla alınıyor.
+// ============================================================================
+
 using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Netcode;

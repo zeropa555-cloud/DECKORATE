@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · ModIkonu.cs
+// Mekanik: Oyun modu kartındaki simge: hafifçe sallanır, mod seçiliyse büyür.
+// Neden:   Hangi modun seçili olduğunu yazı okumadan görmek için.
+// ============================================================================
+
 using UnityEngine;
 using UnityEngine.UI;
 

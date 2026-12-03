@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Dil.cs
+// Mekanik: Çeviri sistemi: Türkçe, İngilizce, Rusça; Dil.T("anahtar") ile çağrılır. Türkçe büyük
+//          harf (i → İ) ve yüzde işareti kurallarını da düzeltir.
+// Neden:   Oyunu farklı ülkelerden arkadaşlarla oynayabilmek için; yeni metin = tabloya yeni satır.
+// ============================================================================
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;

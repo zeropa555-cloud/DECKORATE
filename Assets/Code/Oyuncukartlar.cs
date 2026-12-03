@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Oyuncukartlar.cs
+// Mekanik: Oyuncunun kartları: normal modda [Space] 3x3, [E] altınla 5x5 boyar; Blok Savaşı'nda
+//          elde 3 parça kartı ve enerjiyle oynanır.
+// Neden:   Topla → harca döngüsünü kurmak için: kartı ne zaman ve nereye harcayacağın oyunun
+//          stratejisi.
+// ============================================================================
+
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;

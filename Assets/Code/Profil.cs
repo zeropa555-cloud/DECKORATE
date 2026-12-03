@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Profil.cs
+// Mekanik: Oyuncunun seçtiği isim ve logo; bilgisayarda kayıtlı kalır. İsmi güvenli hale getirir
+//          (en fazla 14 harf, emoji yok).
+// Neden:   Ağdan gönderilen ismin sınırı (29 bayt) ve yazı biçimini bozan karakterler yüzünden.
+// ============================================================================
+
 using System.Text;
 using UnityEngine;
 

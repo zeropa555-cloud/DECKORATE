@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Kart.cs
+// Mekanik: Arenaya gökten düşen kart: renkli kartı sadece o renkteki oyuncu, altın kartı herkes
+//          alır.
+// Neden:   Oyunun ilk adımı 'topla': kartlar boyama hakkı demek. Dönme ve süzülme efekti her
+//          oyuncuda yerel çalışır, ağa yük bindirmez.
+// ============================================================================
+
 using Unity.Netcode;
 using UnityEngine;
 

@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · Renkler.cs
+// Mekanik: Ortak renk tablosu: boş karo, 4 oyuncu rengi ve altın; seçili dile göre renk adı.
+// Neden:   Tahta, kartlar ve arayüz aynı renkleri kullansın diye tek kaynak.
+// ============================================================================
+
 using UnityEngine;
 
 // DECKORATE - Ortak renk tablosu

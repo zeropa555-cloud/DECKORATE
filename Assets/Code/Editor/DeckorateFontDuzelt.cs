@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · DeckorateFontDuzelt.cs
+// Mekanik: Editör aracı: Türkçe ve Rusça harfleri içeren yeni bir TextMeshPro fontu üretip her
+//          yerde varsayılan yapar.
+// Neden:   Hazır TMP fontu sadece İngilizce harf içeriyordu; ı, ş, ğ ve Kiril harfleri bozuk
+//          görünüyordu.
+// ============================================================================
+
 #if UNITY_EDITOR
 using System.IO;
 using System.Linq;

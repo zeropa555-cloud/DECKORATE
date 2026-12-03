@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · TiklamaYonetici.cs
+// Mekanik: Blok Savaşı'nın ilk prototipi: tıklanan karta göre Tetris şeklini seçer, döndürür,
+//          haritada vurgular ve tahtaya boyar; mana harcar.
+// Neden:   Blok modunu ana oyuna eklemeden önce ayrı bir sahnede denemek için yazıldı.
+// ============================================================================
+
 using UnityEngine;
 using TMPro;
 using System.Collections.Generic;

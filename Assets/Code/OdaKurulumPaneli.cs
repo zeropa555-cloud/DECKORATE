@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · OdaKurulumPaneli.cs
+// Mekanik: Oda kurmadan önce açılan 'Oyun Modu' paneli: mod ve takım seçilir, KUR ile oda kurulur.
+// Neden:   Host'un maçın kurallarını oda açılmadan belirlemesi için.
+// ============================================================================
+
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

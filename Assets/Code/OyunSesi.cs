@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · OyunSesi.cs
+// Mekanik: Oyun içi sesler: konumlu (yakındaki yüksek, uzaktaki kısık) ve konumsuz (geri sayım,
+//          başla).
+// Neden:   4 kişilik kaosta neyin sana yakın olduğunu sesle de anlayabilmek için.
+// ============================================================================
+
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;

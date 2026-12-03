@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · LobiEkrani.cs
+// Mekanik: Bekleme odası: oyuncu kartları, logo seçimi, oda kodu kopyalama, hazır durumu ve 3-2-1
+//          geri sayım.
+// Neden:   Oyuna girmeden önce herkesin hazır ve takımların dengeli olduğundan emin olmak için.
+// ============================================================================
+
 using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;

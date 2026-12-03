@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Baglantimenusu.cs
+// Mekanik: Bağlantı: LAN'da Host / IP ile Katıl, online'da Unity Relay ile Oda Kur / Kodla Katıl;
+//          en fazla 4 oyuncu, maç başlayınca oda kilitlenir.
+// Neden:   Hem aynı ağdaki arkadaşlarla hem de farklı internetlerden oynanabilsin diye (port açmaya
+//          gerek kalmadan Relay).
+// ============================================================================
+
 using System;
 using System.Linq;
 using System.Net;

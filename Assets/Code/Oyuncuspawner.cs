@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · Oyuncuspawner.cs
+// Mekanik: Sunucuda oyuncuları doğma noktalarında oluşturur; sonradan katılanları da ekler.
+// Neden:   Doğma işini sadece host yapsın ki iki kopya karakter oluşmasın.
+// ============================================================================
+
 using Unity.Netcode;
 using UnityEngine;
 

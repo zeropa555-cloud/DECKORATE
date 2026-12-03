@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Menuanimasyon.cs
+// Mekanik: Menü animasyonları: başlık yukarıdan düşer, harfler dalgalanır, kartlar yağar, butonlar
+//          üstüne gelince büyür.
+// Neden:   Parti oyununun neşeli tonunu ilk ekranda vermek için; Animator yerine kodla.
+// ============================================================================
+
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;

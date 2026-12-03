@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · KartSurukle.cs
+// Mekanik: Prototip: kartı fareyle sürükleyip bırakma.
+// Neden:   Kartların sürüklenerek oynanması fikrini denemek için.
+// ============================================================================
+
 using UnityEngine;
 using UnityEngine.EventSystems; // UI sürükleme için bu kütüphane şarttır
 

@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · Ayarlarmenusu.cs
+// Mekanik: Ayarlar paneli: dil (TR/EN/RU), ekran modu, çözünürlük, ses seviyeleri.
+// Neden:   Farklı bilgisayarlarda düzgün çalışması ve oyuncunun kendi tercihini yapabilmesi için.
+// ============================================================================
+
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;

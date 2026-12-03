@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · OyunHUD.cs
+// Mekanik: Oyun içi arayüz: renk renk boyama skor çubuğu, kart sayıları, aksiyon tuşları, süre, maç
+//          sonu ve parti tabloları.
+// Neden:   Sahneye elle bir şey koymadan kodla kurulur; kim önde, ne yapabilirim sorularını hep
+//          ekranda cevaplamak için.
+// ============================================================================
+
 using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;

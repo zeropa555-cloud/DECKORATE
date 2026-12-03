@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · IsimKutusu.cs
+// Mekanik: Menüdeki 'İSMİN' kutusu: yazılan isim kaydedilir, oyunda herkes onu görür.
+// Neden:   Online maçta oyuncuları renk yerine isimle tanımak için.
+// ============================================================================
+
 using TMPro;
 using UnityEngine;
 

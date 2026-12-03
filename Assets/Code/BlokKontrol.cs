@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · BlokKontrol.cs
+// Mekanik: Blok Savaşı girdisi: [1-3] kart seç, [R]/sağ tık döndür, sol tık tahtaya koy; tahtada
+//          önizleme gösterir.
+// Neden:   Parçanın nereye düşeceğini koymadan önce görmek hatayı azaltır ve modun öğrenilmesini
+//          kolaylaştırır.
+// ============================================================================
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;

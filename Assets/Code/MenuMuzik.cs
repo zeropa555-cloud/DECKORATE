@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · MenuMuzik.cs
+// Mekanik: Menü müziği: açılışta yavaşça yükselir, ayarlardaki müzik sesine göre çalar.
+// Neden:   Menüye ani bir ses patlamasıyla girmemek için.
+// ============================================================================
+
 using UnityEngine;
 
 // DECKORATE - Menü müziği

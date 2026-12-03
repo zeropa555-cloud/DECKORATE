@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · Ayarlar.cs
+// Mekanik: Kayıtlı ayarlar: ana ses, müzik, efekt, ekran; oyun açılırken yüklenir.
+// Neden:   Ayarlar tüm sahnelerde aynı kalsın ve tek yerden okunsun diye.
+// ============================================================================
+
 using UnityEngine;
 
 // DECKORATE - Kayıtlı ayarlar (ses, ekran). Oyun açılırken kendiliğinden yüklenir.

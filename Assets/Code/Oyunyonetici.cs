@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · Oyunyonetici.cs
+// Mekanik: Oyun sahnesinde bağlantı koptuğunda ya da maç bittiğinde menüye dönüş.
+// Neden:   Bağlantı kopunca oyuncu boş sahnede takılı kalmasın diye.
+// ============================================================================
+
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;

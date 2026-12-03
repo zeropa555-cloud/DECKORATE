@@ -1,3 +1,9 @@
+// ============================================================================
+// DECKORATE · Yerelyazi.cs
+// Mekanik: Bir yazıyı seçili dile göre otomatik çevirir; dil değişince kendini günceller.
+// Neden:   Sahnedeki her sabit yazıyı kod yazmadan çevrilebilir yapmak için.
+// ============================================================================
+
 using TMPro;
 using UnityEngine;
 

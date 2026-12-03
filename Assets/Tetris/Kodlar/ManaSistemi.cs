@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · ManaSistemi.cs
+// Mekanik: Prototip: zamanla dolan mana (enerji).
+// Neden:   Clash Royale tarzı enerji fikrini test etmek için; ana oyunda BlokHUD/OyuncuKartlar'a
+//          taşındı.
+// ============================================================================
+
 using UnityEngine;
 using TMPro;
 

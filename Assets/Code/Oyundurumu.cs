@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Oyundurumu.cs
+// Mekanik: Oyun akışı: Bekleme → 3-2-1 → Oynanıyor → Durduruldu → Bitti; Parti modunda turlar,
+//          sıralama puanları (10/6/3/1) ve şampiyon.
+// Neden:   Maçın hangi aşamada olduğunu tek bir ağ değişkeninde tutup tüm oyuncuları aynı anda
+//          yönlendirmek için.
+// ============================================================================
+
 using Unity.Netcode;
 using UnityEngine;
 

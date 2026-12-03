@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · BlokHUD.cs
+// Mekanik: Blok Savaşı arayüzü: enerji çubuğu, eldeki 3 kart + sıradaki kart, rakiplerin enerjisi,
+//          tuş ipuçları.
+// Neden:   Clash Royale tarzı enerji yönetimini oyuncunun bir bakışta okuyabilmesi için.
+// ============================================================================
+
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;

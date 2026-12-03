@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Boyagrid.cs
+// Mekanik: Kare kare boyanan savaş alanı: karoların kime ait olduğu sunucuda tutulur ve herkese
+//          senkronlanır; blok modlarında dolu satırlar patlar ve puan verir.
+// Neden:   Oyunun asıl hedefi alanı kendi rengine boyamak; tek otorite sunucu olsun ki herkes aynı
+//          tahtayı görsün.
+// ============================================================================
+
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;

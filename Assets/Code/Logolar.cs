@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Logolar.cs
+// Mekanik: Oyuncu logoları (Kedi, Robot, Uzaylı, Hayalet, Panda, Kurbağa, Ninja, Kral); lobide
+//          seçilir.
+// Neden:   Oyuncuların kendini ifade etmesi ve skor tablosunda kolay ayırt edilmesi için.
+// ============================================================================
+
 using UnityEngine;
 
 // DECKORATE - Oyuncu logoları (lobide seçilir)

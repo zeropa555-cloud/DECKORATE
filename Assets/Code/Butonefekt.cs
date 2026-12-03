@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · Butonefekt.cs
+// Mekanik: Buton efekti: üstüne gelince büyür, basınca küçülür, istenirse nabız atar.
+// Neden:   Butonların tıklanabilir olduğunu hissettirmek için; MenuAnimasyon bunu tüm butonlara
+//          ekler.
+// ============================================================================
+
 using UnityEngine;
 using UnityEngine.EventSystems;
 

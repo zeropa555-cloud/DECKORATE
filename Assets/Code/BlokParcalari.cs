@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · BlokParcalari.cs
+// Mekanik: Blok modlarının parçaları: 7 Tetris şekli + nadir özel kartlar (Hayalet, Bomba, Buz,
+//          Lazer) ve gelme oranları.
+// Neden:   Blok Savaşı'na sürpriz ve geri dönüş anları eklemek için; oranlar tek yerde, kolay
+//          dengelenir.
+// ============================================================================
+
 using System.Collections.Generic;
 using UnityEngine;
 

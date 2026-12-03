@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Kartspawner.cs
+// Mekanik: Sunucu tarafında arenaya düzenli kart yağdırır; fırlatılan oyuncunun düşürdüğü altın
+//          kartı yere bırakır; yeni turda kartları temizler.
+// Neden:   Kart üretimini tek yerde (host) yapıp hileyi ve senkron hatalarını önlemek için; düşen
+//          kart hep arenanın içine iner.
+// ============================================================================
+
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;

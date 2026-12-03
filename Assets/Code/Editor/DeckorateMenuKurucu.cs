@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · DeckorateMenuKurucu.cs
+// Mekanik: Editör aracı: menü sahnesini (arka plan, renkli başlık, isim kutusu, mod kartları,
+//          ayarlar, NetworkManager, EventSystem) otomatik kurar.
+// Neden:   Menüyü her değişiklikte elle yeniden kurmamak ve tüm takımda aynı sahneyi garanti etmek
+//          için.
+// ============================================================================
+
 #if UNITY_EDITOR
 using System.Linq;
 using TMPro;

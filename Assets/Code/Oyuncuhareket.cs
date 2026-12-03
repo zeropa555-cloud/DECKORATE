@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Oyuncuhareket.cs
+// Mekanik: 3D karakter hareketi, atılma (dash), itilme/fırlatılma, haritadan düşüp yeniden doğma ve
+//          takip kamerası.
+// Neden:   Parti oyunu hissi için fiziksel, kaotik ama kontrol edilebilir bir hareket; her oyuncu
+//          kendi hareketini sahip (owner) olarak yönetir.
+// ============================================================================
+
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;

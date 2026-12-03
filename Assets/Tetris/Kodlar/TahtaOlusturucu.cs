@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · TahtaOlusturucu.cs
+// Mekanik: Prototip: döngüyle X-Y koordinatlarına küp dizerek tahta oluşturur (Kup_2_3 gibi
+//          adlarla).
+// Neden:   Karolara kodla kolayca ulaşabilmek için.
+// ============================================================================
+
 using UnityEngine;
 
 public class TahtaOlusturucu : MonoBehaviour

@@ -1,3 +1,11 @@
+// ============================================================================
+// DECKORATE · Oyuncuetkilesim.cs
+// Mekanik: Oyuncular arası etkileşim: [F] it, [G] tut/fırlat (fırlatılan altın kart düşürür),
+//          [Shift] atıl, [Q] kalkan, [C] şok dalgası.
+// Neden:   Sadece kart toplamak sıkıcı olurdu; rakibin kartını çalmak ve onu arenadan atmak
+//          oyuncular arasında doğrudan çatışma yaratıyor.
+// ============================================================================
+
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;

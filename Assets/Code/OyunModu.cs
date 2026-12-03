@@ -1,3 +1,10 @@
+// ============================================================================
+// DECKORATE · OyunModu.cs
+// Mekanik: Oyun modları: Herkes Tek (1v1v1v1), Takım 2v2, Blok Savaşı (Tetris + Clash Royale), Blok
+//          Alan ve hepsini art arda oynatan Parti.
+// Neden:   Aynı arena ve kodla farklı oyun deneyimleri sunup tekrar oynanabilirliği artırmak için.
+// ============================================================================
+
 using UnityEngine;
 
 // DECKORATE - Oyun modları
