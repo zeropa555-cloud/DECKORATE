@@ -216,31 +216,46 @@ public class BoyaGrid : NetworkBehaviour
 
     // Normal parça: bütün kareleri tahtada ve BOŞ olmalı
     // Hayalet: en az bir rakip karesine denk gelmeli (tahta dışı kareler sayılmaz)
-    public bool KonabilirMi(System.Collections.Generic.List<Vector2Int> parca, byte renk, bool hayalet)
+    public bool KonabilirMi(System.Collections.Generic.List<Vector2Int> parca, byte renk, bool hayalet) =>
+        KonabilirMi(parca, renk, hayalet ? BlokParcalari.OzelTur.Hayalet : BlokParcalari.OzelTur.Yok);
+
+    // Parça buraya konabilir mi?
+    //  Normal: hepsi tahtada ve boş olmalı      Hayalet: en az 1 rakip karesi
+    //  Bomba : en az 1 dolu kare                 Buz: tahtanın içinde olsun yeter
+    //  Lazer : en az 1 boş kare (taşan kısmı yok sayılır)
+    public bool KonabilirMi(System.Collections.Generic.List<Vector2Int> parca, byte renk, BlokParcalari.OzelTur ozel)
     {
-        int rakip = 0;
+        int say = 0;
         foreach (var h in parca)
         {
             bool icinde = IcindeMi(h.x, h.y);
-            if (!hayalet)
+            byte r = icinde ? HucreRengi(h.x, h.y) : (byte)255;
+            switch (ozel)
             {
-                if (!icinde || HucreRengi(h.x, h.y) != Renkler.BOS) return false;
-            }
-            else if (icinde)
-            {
-                byte r = HucreRengi(h.x, h.y);
-                if (r != Renkler.BOS && r != renk) rakip++;
+                case BlokParcalari.OzelTur.Yok:
+                    if (!icinde || r != Renkler.BOS) return false;
+                    say++; break;
+                case BlokParcalari.OzelTur.Hayalet:
+                    if (icinde && r != Renkler.BOS && r != renk) say++; break;
+                case BlokParcalari.OzelTur.Bomba:
+                    if (icinde && r != Renkler.BOS) say++; break;
+                case BlokParcalari.OzelTur.Buz:
+                    if (icinde) say++; break;
+                case BlokParcalari.OzelTur.Lazer:
+                    if (icinde && r == Renkler.BOS) say++; break;
             }
         }
-        return !hayalet || rakip > 0;
+        return say > 0;
     }
 
     // ---------------- Blok Savaşı: dolu sıra patlatma (Tetris gibi) ----------------
+    // Sırayı PATLATAN 100 alır. O sırada karesi olan diğerleri kare sayısına göre sıralanır:
+    // 75, 50, 25... (25'in altına düşmez, karesi olan herkes en az 25 alır). Eşit kareli olanlar eşit puan alır.
     public const int SATIR_PUANI = 100;
+    public const int PUAN_ADIMI = 25;
 
-    // SADECE SUNUCU: verilen sıralardan tamamen dolu olanları patlatır.
-    // O sırada en çok karesi olan renk SATIR_PUANI alır (eşitlikte hepsi alır). Patlayan sıra sayısını döndürür.
-    public int DoluSatirlariPatlat(IEnumerable<int> satirlar)
+    // SADECE SUNUCU: verilen sıralardan tamamen dolu olanları patlatır. Patlayan sıra sayısını döndürür.
+    public int DoluSatirlariPatlat(IEnumerable<int> satirlar, byte patlatan)
     {
         if (!IsServer) return 0;
 
@@ -265,28 +280,41 @@ public class BoyaGrid : NetworkBehaviour
                 sayac[Mathf.Clamp(anlik[x], 0, 5)]++;
             }
 
-            // En çok karesi olan renk(ler)
-            int enCok = 0;
-            for (int c = 1; c <= 4; c++) enCok = Mathf.Max(enCok, sayac[c]);
-            byte kazananMaske = 0;
+            var puanlar = SatirPuanlari(sayac, patlatan);
             for (byte c = 1; c <= 4; c++)
-                if (sayac[c] == enCok && enCok > 0)
-                {
-                    kazananMaske |= (byte)(1 << c);
-                    OyuncuKartlar.RengePuanVer(c, SATIR_PUANI);
-                }
+                if (puanlar[c] > 0) OyuncuKartlar.RengePuanVer(c, puanlar[c]);
 
             // Sırayı boşalt
             for (int x = 0; x < genislik; x++) hucreler[x + z * genislik] = Renkler.BOS;
 
-            SatirPatladiRpc(z, anlik, kazananMaske, SATIR_PUANI, n == 0 ? dolu.Count : 0);
+            SatirPatladiRpc(z, anlik, puanlar, patlatan, n == 0 ? dolu.Count : 0);
         }
         return dolu.Count;
     }
 
-    // Herkeste: patlama efekti (karolar parlar, parçalar saçılır, "+100" yazısı yükselir)
+    // Renk başına puan (dizi index'i = renk). Patlatan 100, diğerleri kare sayısına göre 75 / 50 / 25.
+    static int[] SatirPuanlari(int[] sayac, byte patlatan)
+    {
+        var puanlar = new int[6];
+        if (patlatan >= 1 && patlatan <= 4) puanlar[patlatan] = SATIR_PUANI;
+
+        var digerleri = new List<byte>();
+        for (byte c = 1; c <= 4; c++)
+            if (c != patlatan && sayac[c] > 0) digerleri.Add(c);
+        digerleri.Sort((a, b) => sayac[b].CompareTo(sayac[a]));
+
+        int sira = 0;
+        for (int i = 0; i < digerleri.Count; i++)
+        {
+            if (i > 0 && sayac[digerleri[i]] < sayac[digerleri[i - 1]]) sira = i;
+            puanlar[digerleri[i]] = Mathf.Max(PUAN_ADIMI, SATIR_PUANI - PUAN_ADIMI * (sira + 1));
+        }
+        return puanlar;
+    }
+
+    // Herkeste: patlama efekti (karolar parlar, parçalar saçılır, her rengin üstünde "+puan" yükselir)
     [Rpc(SendTo.Everyone)]
-    void SatirPatladiRpc(int z, byte[] renkler, byte kazananMaske, int puan, int kombo)
+    void SatirPatladiRpc(int z, byte[] renkler, int[] puanlar, byte patlatan, int kombo)
     {
         Vector3 orta = Baslangic() + new Vector3((genislik - 1) * hucreBoyutu / 2f, 0f, z * hucreBoyutu);
         OyunSesi.Cal(OyunSesi.Tur.Patlama, orta);
@@ -299,17 +327,19 @@ public class BoyaGrid : NetworkBehaviour
             for (int k = 0; k < 2; k++)
                 ParcacikAt(HucreDunya(x, z) + Vector3.up * 0.2f, Renkler.Al(renkler[x]));
 
-        // Kazanan(lar)ın renginde "+100" yazısı
-        int sira = 0;
-        for (byte c = 1; c <= 4; c++)
+        // Puan alan her rengin kendi karelerinin ortasında "+75" gibi yazı; patlatanınki büyük
+        for (byte c = 1; c <= 4 && c < puanlar.Length; c++)
         {
-            if ((kazananMaske & (1 << c)) == 0) continue;
-            UcanYazi(orta + new Vector3(sira * 3f - 1.5f * (Popcount(kazananMaske) - 1), 1.5f, 0f),
-                     "+" + puan, Renkler.Al(c), 9f);
-            sira++;
+            if (puanlar[c] <= 0) continue;
+            float toplamX = 0f; int adet = 0;
+            for (int x = 0; x < renkler.Length; x++) if (renkler[x] == c) { toplamX += x; adet++; }
+            float ortX = adet > 0 ? toplamX / adet : (genislik - 1) / 2f;
+            Vector3 konum = HucreDunya(Mathf.RoundToInt(ortX), z) + Vector3.up * 1.5f;
+            bool buyuk = c == patlatan;
+            UcanYazi(konum + (buyuk ? Vector3.up * 0.6f : Vector3.zero), "+" + puanlar[c], Renkler.Al(c), buyuk ? 11f : 7.5f);
         }
         if (kombo >= 2)
-            UcanYazi(orta + new Vector3(0f, 3.2f, 1.2f), Dil.T("kombo", kombo), new Color(1f, 0.85f, 0.2f), 12f);
+            UcanYazi(orta + new Vector3(0f, 3.4f, 1.2f), Dil.T("kombo", kombo), new Color(1f, 0.85f, 0.2f), 12f);
     }
 
     static int Popcount(byte b) { int n = 0; while (b != 0) { n += b & 1; b >>= 1; } return n; }
@@ -361,6 +391,7 @@ public class BoyaGrid : NetworkBehaviour
     void EfektleriGuncelle()
     {
         float dt = Time.deltaTime;
+        IsiklariGuncelle(dt);
 
         // Parlayan sıralar
         if (satirParlama.Count > 0)
@@ -414,17 +445,129 @@ public class BoyaGrid : NetworkBehaviour
     }
 
     // SADECE SUNUCU: parçayı boyar (hayalet sadece rakip karelerini çevirir)
-    public void ParcaBoya(System.Collections.Generic.List<Vector2Int> parca, byte renk, bool hayalet)
+    public void ParcaBoya(System.Collections.Generic.List<Vector2Int> parca, byte renk, bool hayalet) =>
+        ParcaUygula(parca, renk, hayalet ? BlokParcalari.OzelTur.Hayalet : BlokParcalari.OzelTur.Yok);
+
+    // SADECE SUNUCU: parçayı/özel kartı tahtaya uygular
+    public void ParcaUygula(System.Collections.Generic.List<Vector2Int> parca, byte renk, BlokParcalari.OzelTur ozel)
     {
         if (!IsServer) return;
+        var xs = new List<byte>(); var zs = new List<byte>(); var eski = new List<byte>();
         foreach (var h in parca)
         {
             if (!IcindeMi(h.x, h.y)) continue;
             int i = h.x + h.y * genislik;
             byte r = hucreler[i];
-            if (hayalet && (r == Renkler.BOS || r == renk)) continue;
-            if (r != renk) hucreler[i] = renk;
+            switch (ozel)
+            {
+                case BlokParcalari.OzelTur.Hayalet:
+                    if (r == Renkler.BOS || r == renk) continue;
+                    hucreler[i] = renk; break;
+                case BlokParcalari.OzelTur.Bomba:
+                    if (r == Renkler.BOS) continue;
+                    hucreler[i] = Renkler.BOS; break;
+                case BlokParcalari.OzelTur.Buz:
+                    break; // tahtaya dokunmaz, sadece efekt
+                default: // normal parça ve lazer: sadece boş kareler
+                    if (r != Renkler.BOS) continue;
+                    hucreler[i] = renk; break;
+            }
+            xs.Add((byte)h.x); zs.Add((byte)h.y); eski.Add(r);
         }
+
+        if (ozel == BlokParcalari.OzelTur.Bomba || ozel == BlokParcalari.OzelTur.Buz || ozel == BlokParcalari.OzelTur.Lazer)
+            OzelEfektRpc((byte)ozel, xs.ToArray(), zs.ToArray(), eski.ToArray(), renk);
+    }
+
+    // Herkeste: özel kart efektleri
+    [Rpc(SendTo.Everyone)]
+    void OzelEfektRpc(byte ozel, byte[] xs, byte[] zs, byte[] eski, byte renk)
+    {
+        if (xs.Length == 0) return;
+        var tur = (BlokParcalari.OzelTur)ozel;
+        Vector3 orta = Vector3.zero;
+        for (int i = 0; i < xs.Length; i++) orta += HucreDunya(xs[i], zs[i]);
+        orta /= xs.Length;
+        Color oc = BlokParcalari.OzelRenk(tur);
+
+        switch (tur)
+        {
+            case BlokParcalari.OzelTur.Bomba:
+                OyunSesi.Cal(OyunSesi.Tur.Patlama, orta);
+                for (int i = 0; i < xs.Length; i++)
+                    for (int k = 0; k < 3; k++)
+                        ParcacikAt(HucreDunya(xs[i], zs[i]) + Vector3.up * 0.2f, Renkler.Al(eski[i]));
+                for (int k = 0; k < 8; k++) ParcacikAt(orta + Vector3.up * 0.3f, oc);
+                Isin(orta + Vector3.up * 0.3f, new Vector3(3.6f, 0.3f, 3.6f) * hucreBoyutu, oc, 0.35f);
+                UcanYazi(orta + Vector3.up * 1.5f, Dil.T("ef_bum"), oc, 11f);
+                break;
+
+            case BlokParcalari.OzelTur.Buz:
+                OyunSesi.Cal(OyunSesi.Tur.Tut, orta);
+                for (int i = 0; i < xs.Length; i++)
+                    for (int k = 0; k < 2; k++)
+                        ParcacikAt(HucreDunya(xs[i], zs[i]) + Vector3.up * 0.2f, Color.Lerp(oc, Color.white, Random.value * 0.6f));
+                Isin(orta + Vector3.up * 0.25f, new Vector3(3.4f, 0.2f, 3.4f) * hucreBoyutu, oc, 0.6f);
+                UcanYazi(orta + Vector3.up * 1.5f, Dil.T("ef_dondu"), oc, 11f);
+                break;
+
+            case BlokParcalari.OzelTur.Lazer:
+                OyunSesi.Cal(OyunSesi.Tur.AltinBoya, orta);
+                // Çizgi boyunca parlayan bir ışın
+                Vector3 bas = HucreDunya(xs[0], zs[0]), son = bas;
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    var p = HucreDunya(xs[i], zs[i]);
+                    if ((p - bas).sqrMagnitude > (son - bas).sqrMagnitude) son = p;
+                    ParcacikAt(p + Vector3.up * 0.2f, Color.Lerp(Renkler.Al(renk), Color.white, 0.4f));
+                }
+                Vector3 yon = son - bas;
+                bool yatay = Mathf.Abs(yon.x) >= Mathf.Abs(yon.z);
+                float boy = yon.magnitude + hucreBoyutu;
+                Isin((bas + son) * 0.5f + Vector3.up * 0.4f,
+                     yatay ? new Vector3(boy, 0.25f, 0.35f) : new Vector3(0.35f, 0.25f, boy), oc, 0.45f);
+                UcanYazi(orta + Vector3.up * 1.5f, Dil.T("ef_lazer"), oc, 10f);
+                break;
+        }
+    }
+
+    // Kısa süre parlayıp sönen düz bir kutu (ışın / şok dalgası)
+    class Isik { public Transform t; public Material m; public Color renk; public float omur, toplamOmur; public Vector3 olcek; }
+    readonly List<Isik> isiklar = new List<Isik>();
+
+    void Isin(Vector3 konum, Vector3 olcek, Color renk, float sure)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(go.GetComponent<Collider>());
+        go.name = "OzelIsin";
+        go.transform.position = konum;
+        go.transform.localScale = olcek;
+        var rend = go.GetComponent<Renderer>();
+        rend.sharedMaterial = KaroMateryali();
+        var m = rend.material;
+        m.color = Color.white;
+        isiklar.Add(new Isik { t = go.transform, m = m, renk = renk, omur = sure, toplamOmur = sure, olcek = olcek });
+    }
+
+    void IsiklariGuncelle(float dt)
+    {
+        for (int n = isiklar.Count - 1; n >= 0; n--)
+        {
+            var s = isiklar[n];
+            s.omur -= dt;
+            float t = 1f - Mathf.Clamp01(s.omur / s.toplamOmur);
+            s.m.color = Color.Lerp(Color.white, s.renk, t * 2f);
+            s.t.localScale = new Vector3(s.olcek.x * (1f + t * 0.25f), s.olcek.y * (1f - t), s.olcek.z * (1f + t * 0.25f));
+            if (s.omur <= 0f) { Destroy(s.t.gameObject); isiklar.RemoveAt(n); }
+        }
+    }
+
+    // SADECE SUNUCU: bütün tahtayı boşalt (partide yeni tur)
+    public void Temizle()
+    {
+        if (!IsServer) return;
+        for (int i = 0; i < hucreler.Count; i++)
+            if (hucreler[i] != Renkler.BOS) hucreler[i] = Renkler.BOS;
     }
 
     public int Say(byte renk)

@@ -7,6 +7,8 @@ public enum OyunAsamasi : byte { Bekleme, GeriSayim, Oynaniyor, Durduruldu, Bitt
 // Bekleme: en az 2 oyuncu + herkes [R] ile hazır -> 3-2-1 -> Oynaniyor
 // Oynaniyor: herkes [ESC] basarsa -> Durduruldu
 // Durduruldu: herkes tekrar [ESC] basarsa devam, herkes [Q] basarsa herkes menüye döner
+// PARTİ: modlar art arda oynanır. Her tur sonunda sıralamaya göre parti puanı (10 / 6 / 3 / 1),
+//        10 sn sonuç ekranı, sonra sıradaki tur kendiliğinden başlar. Son turdan sonra şampiyon ekranı.
 public class OyunDurumu : NetworkBehaviour
 {
     public static OyunDurumu Instance { get; private set; }
@@ -17,11 +19,35 @@ public class OyunDurumu : NetworkBehaviour
     [SerializeField] int geriSayimSuresi = 3;
     [SerializeField] float macSuresi = 120f;   // normal modlarda maç süresi (saniye)
     [SerializeField] float blokSuresi = 105f;  // Blok Savaşı süresi (01:45)
+    [SerializeField] int turArasiSure = 10;    // partide tur sonucu ekranı kaç saniye kalsın
+
+    public static readonly int[] PARTI_PUANLARI = { 10, 6, 3, 1 }; // 1., 2., 3., 4. olana
 
     public NetworkVariable<OyunAsamasi> asama = new NetworkVariable<OyunAsamasi>(OyunAsamasi.Bekleme);
     public NetworkVariable<int> kalan = new NetworkVariable<int>(0);
     public NetworkVariable<OyunModu> mod = new NetworkVariable<OyunModu>(OyunModu.HerkesTek);
+    public NetworkVariable<bool> takimli = new NetworkVariable<bool>(false); // blok modları 2v2 mi
     public NetworkVariable<float> kalanSure = new NetworkVariable<float>(0f); // maçın kalan süresi
+
+    // Parti modu
+    public NetworkVariable<bool> parti = new NetworkVariable<bool>(false);
+    public NetworkVariable<int> partiTur = new NetworkVariable<int>(0);  // şu anki tur (0'dan başlar)
+    public NetworkList<byte> partiTurlari;                               // sırayla oynanacak modlar
+
+    public static bool Parti => Instance != null && Instance.parti.Value;
+    public static int PartiTurNo => Instance != null ? Instance.partiTur.Value + 1 : 1;
+    public static int PartiTurSayisi => Instance != null && Instance.partiTurlari != null && Instance.partiTurlari.Count > 0
+        ? Instance.partiTurlari.Count : 4;
+    public static bool PartiSonTur => Parti && Instance.partiTur.Value >= PartiTurSayisi - 1;
+    public static bool PartiDevamEdiyor => Parti && Instance.partiTur.Value > 0; // 1. tur geçti
+    // Partide sıradaki turun modu (yoksa -1)
+    public static int SonrakiMod => Parti && Instance.partiTur.Value + 1 < Instance.partiTurlari.Count
+        ? Instance.partiTurlari[Instance.partiTur.Value + 1] : -1;
+
+    // Bir modun Dil anahtarı (partide sıradaki turun adını yazmak için)
+    public static string ModAnahtariOf(OyunModu m) =>
+        m == OyunModu.Takim2v2 ? "mod_takim" : m == OyunModu.BlokSavasi ? "mod_blok"
+      : m == OyunModu.BlokAlan ? "mod_blok_alan" : "mod_herkes";
 
     // Blok oyunu (iki çeşidi de): kartlar elde, enerjiyle parça koyulur
     public static bool BlokModu => Instance != null &&
@@ -40,12 +66,15 @@ public class OyunDurumu : NetworkBehaviour
 
     // Modun Dil anahtarı (lobide, HUD'da gösterilir)
     public static string ModAnahtari => Instance == null ? "mod_herkes"
+        : Instance.parti.Value && Instance.asama.Value == OyunAsamasi.Bekleme ? "mod_parti"
         : Instance.mod.Value == OyunModu.Takim2v2 ? "mod_takim"
-        : Instance.mod.Value == OyunModu.BlokSavasi ? "mod_blok"
-        : Instance.mod.Value == OyunModu.BlokAlan ? "mod_blok_alan"
+        : Instance.mod.Value == OyunModu.BlokSavasi ? (Instance.takimli.Value ? "mod_blok_2v2" : "mod_blok")
+        : Instance.mod.Value == OyunModu.BlokAlan ? (Instance.takimli.Value ? "mod_blok_alan_2v2" : "mod_blok_alan")
         : "mod_herkes";
 
-    public static bool TakimModu => Instance != null && Instance.mod.Value == OyunModu.Takim2v2;
+    // 2v2 takım: normal 2v2 modu ya da takımlı blok modları
+    public static bool TakimModu => Instance != null &&
+        (Instance.mod.Value == OyunModu.Takim2v2 || (BlokModu && Instance.takimli.Value));
 
     public static bool Oynaniyor => Instance != null && Instance.asama.Value == OyunAsamasi.Oynaniyor;
     public static bool GeriSayimda => Instance != null && Instance.asama.Value == OyunAsamasi.GeriSayim;
@@ -57,11 +86,21 @@ public class OyunDurumu : NetworkBehaviour
     float baslaYazisiBitis;
     bool cikiliyor;
 
-    void Awake() => Instance = this;
+    void Awake()
+    {
+        Instance = this;
+        partiTurlari = new NetworkList<byte>();
+    }
 
     public override void OnNetworkSpawn()
     {
-        if (IsServer) mod.Value = ModAyari.Secili; // host'un menüde seçtiği mod
+        if (IsServer)
+        {
+            bool partiMi = ModAyari.Secili == OyunModu.Parti;
+            parti.Value = partiMi;
+            mod.Value = partiMi ? OyunModu.HerkesTek : ModAyari.Secili;     // host'un menüde seçtiği mod
+            takimli.Value = !partiMi && ModAyari.BlokMu(ModAyari.Secili) && ModAyari.BlokTakim; // blokta 2v2 mi
+        }
 
         // Oyun içi arayüz (skor çubuğu, kartlar, aksiyon tuşları) kendiliğinden oluşsun
         if (FindFirstObjectByType<OyunHUD>() == null)
@@ -127,6 +166,7 @@ public class OyunDurumu : NetworkBehaviour
             case OyunAsamasi.Bekleme:
                 if (HerkesHazir())
                 {
+                    if (parti.Value) PartiListesiKur();
                     kalan.Value = geriSayimSuresi;
                     sayac = 1f;
                     asama.Value = OyunAsamasi.GeriSayim;
@@ -134,7 +174,12 @@ public class OyunDurumu : NetworkBehaviour
                 break;
 
             case OyunAsamasi.GeriSayim:
-                if (!HerkesHazir())
+                if (PartiDevamEdiyor)
+                {
+                    // Partinin sonraki turları: hazır beklenmez, biri çıkıp 2 kişiden az kalınırsa parti biter
+                    if (OyuncuSayisi < MIN_OYUNCU) { PartiyiBitir(); break; }
+                }
+                else if (!HerkesHazir())
                 {
                     asama.Value = OyunAsamasi.Bekleme;
                     break;
@@ -160,6 +205,12 @@ public class OyunDurumu : NetworkBehaviour
                     kalanSure.Value = Mathf.Max(0f, sunucuKalan);
                 if (sunucuKalan <= 0f)
                 {
+                    if (parti.Value)
+                    {
+                        TurPuanlariniVer();
+                        kalan.Value = turArasiSure; // sonuç ekranında geri sayım
+                        sayac = 1f;
+                    }
                     asama.Value = OyunAsamasi.Bitti; // süre bitti: kazanan ekranı
                     break;
                 }
@@ -184,7 +235,107 @@ public class OyunDurumu : NetworkBehaviour
                     asama.Value = OyunAsamasi.Oynaniyor;
                 }
                 break;
+
+            case OyunAsamasi.Bitti:
+                // Parti: tur sonucu ekranından sonra sıradaki tur
+                if (!parti.Value || PartiSonTur) break;
+                if (OyuncuSayisi < MIN_OYUNCU) { PartiyiBitir(); break; }
+                sayac -= Time.deltaTime;
+                if (sayac <= 0f)
+                {
+                    sayac = 1f;
+                    kalan.Value--;
+                    if (kalan.Value <= 0) SonrakiTur();
+                }
+                break;
         }
+    }
+
+    // ---------------- Parti ----------------
+    // Turlar: Herkes Tek -> Blok Puan -> 2v2 Takım (sadece 2 ya da 4 kişiyken) -> Blok Alan
+    void PartiListesiKur()
+    {
+        partiTurlari.Clear();
+        partiTurlari.Add((byte)OyunModu.HerkesTek);
+        partiTurlari.Add((byte)OyunModu.BlokSavasi);
+        if (OyuncuSayisi % 2 == 0) partiTurlari.Add((byte)OyunModu.Takim2v2);
+        partiTurlari.Add((byte)OyunModu.BlokAlan);
+        partiTur.Value = 0;
+        mod.Value = OyunModu.HerkesTek;
+        takimli.Value = false;
+        foreach (var o in OyuncuLobi.Hepsi) { o.partiPuani.Value = 0; o.sonTurPuani.Value = 0; o.sonTurSira.Value = 0; }
+    }
+
+    // Turun sıralamasına göre parti puanı: 1. 10, 2. 6, 3. 3, 4. 1 (eşitlerde ikisi de üstteki puanı alır)
+    void TurPuanlariniVer()
+    {
+        var renkler = new System.Collections.Generic.List<byte>();
+        foreach (var o in OyuncuLobi.Hepsi) if (!renkler.Contains(o.Renk)) renkler.Add(o.Renk);
+        renkler.Sort((a, b) => Skor(b).CompareTo(Skor(a)));
+
+        int sira = 0;
+        for (int i = 0; i < renkler.Count; i++)
+        {
+            if (i > 0 && Skor(renkler[i]) < Skor(renkler[i - 1])) sira = i;
+            int p = PARTI_PUANLARI[Mathf.Min(sira, PARTI_PUANLARI.Length - 1)];
+            foreach (var o in OyuncuLobi.Hepsi)
+            {
+                if (o.Renk != renkler[i]) continue;   // 2v2'de takımdaki herkes aynı puanı alır
+                o.partiPuani.Value += p;
+                o.sonTurPuani.Value = p;
+                o.sonTurSira.Value = sira + 1;
+            }
+        }
+    }
+
+    void SonrakiTur()
+    {
+        int yeni = partiTur.Value + 1;
+        // Takım turu tek sayıda oyuncuyla oynanamaz (biri çıktıysa) -> atla
+        while (yeni < partiTurlari.Count && partiTurlari[yeni] == (byte)OyunModu.Takim2v2 && OyuncuSayisi % 2 != 0)
+            yeni++;
+        if (yeni >= partiTurlari.Count) { PartiyiBitir(); return; }
+
+        partiTur.Value = yeni;
+        mod.Value = (OyunModu)partiTurlari[yeni];
+        takimli.Value = false;
+        if (mod.Value == OyunModu.Takim2v2) TakimlariDengele();
+
+        TurIcinSifirla();
+        kalan.Value = geriSayimSuresi;
+        sayac = 1f;
+        asama.Value = OyunAsamasi.GeriSayim;
+    }
+
+    // Takım turunda adil takımlar: 1. ve 4. bir takımda, 2. ve 3. diğer takımda
+    static void TakimlariDengele()
+    {
+        var liste = new System.Collections.Generic.List<OyuncuLobi>(OyuncuLobi.Hepsi);
+        liste.Sort((a, b) => b.partiPuani.Value.CompareTo(a.partiPuani.Value));
+        byte[] desen = { 1, 2, 2, 1 };
+        for (int i = 0; i < liste.Count; i++) liste[i].takim.Value = desen[i % 4];
+    }
+
+    // Tahtayı, kartları, oyuncuları yeni tura hazırla
+    static void TurIcinSifirla()
+    {
+        BoyaGrid.Instance?.Temizle();
+        KartSpawner.Instance?.HepsiniTemizle();
+        foreach (var o in OyuncuLobi.Hepsi)
+        {
+            o.durdur.Value = false;
+            o.cikis.Value = false;
+            o.GetComponent<OyuncuKartlar>()?.SunucuSifirla();
+            o.GetComponent<OyuncuEtkilesim>()?.SunucuSifirla();
+            o.GetComponent<OyuncuHareket>()?.BaslangicaDonRpc();
+        }
+    }
+
+    // Parti erken bitti (oyuncu kalmadı) ya da son tur oynandı: şampiyon ekranı
+    void PartiyiBitir()
+    {
+        if (partiTurlari.Count > 0) partiTur.Value = partiTurlari.Count - 1;
+        asama.Value = OyunAsamasi.Bitti;
     }
 
     bool HerkesHazir()
@@ -217,188 +368,4 @@ public class OyunDurumu : NetworkBehaviour
         foreach (var o in OyuncuLobi.Hepsi) if (kosul(o)) n++;
         return n;
     }
-
-    // ---------------- Test arayüzü ----------------
-    GUIStyle ortaStil, buyukStil, ipButonStil, bantStil;
-    Texture2D arkaPlan;
-    string hostIp;
-    float kopyalandiBitis;
-
-    // Bekleme odası, geri sayım ve duraklatma ekranları artık OyunHUD / LobiEkrani'nde (Canvas ile).
-
-
-    void StilleriHazirla(int boyut)
-    {
-        ortaStil ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, wordWrap = true, richText = true };
-        ortaStil.fontSize = boyut;
-        ortaStil.normal.textColor = Color.white;
-
-        buyukStil ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        buyukStil.fontSize = Mathf.RoundToInt(Screen.height / 4f);
-
-        ipButonStil ??= new GUIStyle(GUI.skin.button) { richText = true };
-        ipButonStil.fontSize = Mathf.RoundToInt(boyut * 0.8f);
-
-        bantStil ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, richText = true };
-        bantStil.fontSize = Mathf.RoundToInt(boyut * 0.8f);
-
-        if (arkaPlan == null)
-        {
-            arkaPlan = new Texture2D(1, 1);
-            arkaPlan.SetPixel(0, 0, new Color(0.06f, 0.08f, 0.18f, 0.96f));
-            arkaPlan.Apply();
-        }
-    }
-
-    // ---- Bekleme odası ----
-    void BeklemeEkrani(int boyut)
-    {
-        float w = Screen.width, h = Screen.height;
-        int alt = Mathf.RoundToInt(boyut * 0.8f);
-
-        GUI.Label(new Rect(0, h * 0.06f, w, h * 0.18f), $"<size={boyut * 3}><b>DECKORATE</b></size>", ortaStil);
-
-        // Online odada katılma kodu herkese, LAN'da IP sadece host'a gösterilir
-        string kod = BaglantiMenusu.KatilmaKodu;
-        bool online = !string.IsNullOrEmpty(kod);
-
-        if (online || IsHost)
-        {
-            if (!online) hostIp ??= BaglantiMenusu.YerelIpBul();
-            string kopyalanacak = online ? kod : hostIp;
-
-            bool kopyalandi = Time.time < kopyalandiBitis;
-            string butonYazi = kopyalandi
-                ? $"<color=#5f5><b>{Dil.T("kopyalandi")}</b></color>"
-                : $"<color=#fd5>{Dil.T(online ? "katilma_kodu" : "host_ip")}  <b>{kopyalanacak}</b></color>   <color=#aab>{Dil.T("kopyala_ipucu")}</color>";
-
-            float bw = Mathf.Min(w * 0.8f, alt * 26f), bh = alt * 2.2f;
-            if (GUI.Button(new Rect((w - bw) / 2f, h * 0.24f, bw, bh), butonYazi, ipButonStil))
-            {
-                GUIUtility.systemCopyBuffer = kopyalanacak;
-                kopyalandiBitis = Time.time + 1.5f;
-            }
-        }
-
-        var oyuncular = SiraliOyuncular();
-        string yazi = "";
-        if (!string.IsNullOrEmpty(BaglantiMenusu.OdaAdi))
-            yazi += $"<b>{BaglantiMenusu.OdaAdi}</b>\n";
-        string modAdi = Dil.T(TakimModu ? "mod_takim" : "mod_herkes");
-        yazi += $"<size={alt}><color=#fd5>{Dil.T("mod_satiri", modAdi)}</color></size>\n";
-        yazi += $"<color=#9ab>{Dil.T("oyuncular_bekleniyor", oyuncular.Count, MAX_OYUNCU)}</color>\n\n";
-
-        OyuncuLobi ben = null;
-        foreach (var o in oyuncular) if (o.IsOwner) ben = o;
-
-        if (TakimModu)
-        {
-            // İki takımı ayrı ayrı listele
-            for (byte t = 1; t <= 2; t++)
-            {
-                string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(t));
-                yazi += $"<color=#{hex}><b>{Dil.T(t == 1 ? "takim_kirmizi" : "takim_mavi")}  ({OyuncuLobi.TakimSayisi(t)}/2)</b></color>\n";
-                int n = 0;
-                foreach (var o in oyuncular)
-                {
-                    if (o.takim.Value != t) continue;
-                    yazi += $"{OyuncuAdi(o)}     {HazirYazisi(o)}\n";
-                    n++;
-                }
-                for (; n < 2; n++) yazi += $"<color=#445>□  {Dil.T("bos_yer")}</color>\n";
-                yazi += "\n";
-            }
-        }
-        else
-        {
-            foreach (var o in oyuncular)
-                yazi += $"{OyuncuAdi(o)}     {HazirYazisi(o)}\n";
-            for (int i = oyuncular.Count; i < MAX_OYUNCU; i++)
-                yazi += $"<color=#445>□  {Dil.T("bos_yer")}</color>\n";
-            yazi += "\n";
-        }
-
-        if (oyuncular.Count < MIN_OYUNCU)
-            yazi += $"<size={alt}><color=#fa5>{Dil.T("min_oyuncu", MIN_OYUNCU)}</color></size>\n";
-        else if (TakimModu && !TakimlarDengeli())
-            yazi += $"<size={alt}><color=#fa5>{Dil.T("takimlar_esit")}</color></size>\n";
-
-        if (ben != null && TakimModu)
-            yazi += $"<size={alt}><color=#ccc>{Dil.T("takim_degistir")}</color></size>\n";
-
-        if (ben != null)
-            yazi += ben.hazir.Value
-                ? $"<size={alt}><color=#ccc>{Dil.T("hazir_iptal")}</color></size>\n"
-                : $"<size={alt}><b>{Dil.T("hazir_ol")}</b></size>\n";
-
-        yazi += $"<size={alt}><color=#778>{Dil.T("menuye_don")}</color></size>";
-
-        GUI.Label(new Rect(0, h * 0.35f, w, h * 0.65f), yazi, ortaStil);
-    }
-
-    // ---- Duraklatma ekranı: boyama durumu + oylama ----
-    void DurdurulduEkrani(int boyut)
-    {
-        float w = Screen.width, h = Screen.height;
-        int alt = Mathf.RoundToInt(boyut * 0.8f);
-        var grid = BoyaGrid.Instance;
-        int toplam = grid != null ? grid.ToplamKaro : 1;
-
-        string yazi = $"<size={boyut * 2}><b>{Dil.T("oyun_durduruldu")}</b></size>\n\n";
-        yazi += $"<color=#9ab>{Dil.T("boyama_durumu")}</color>\n\n";
-
-        OyuncuLobi ben = null;
-        int bos = toplam;
-        foreach (var o in SiraliOyuncular())
-        {
-            int n = grid != null ? grid.Say(o.Renk) : 0;
-            bos -= n;
-            int yuzde = n * 100 / toplam;
-
-            // Basit yüzde çubuğu: ▮▮▮▮▯▯▯▯▯▯
-            int dolu = Mathf.Clamp(Mathf.RoundToInt(yuzde / 10f), 0, 10);
-            string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(o.Renk));
-            string cubuk = $"<color=#{hex}>{new string('▮', dolu)}</color><color=#334>{new string('▯', 10 - dolu)}</color>";
-
-            string oylar = (o.durdur.Value ? "" : $"  <color=#5f5>{Dil.T("oy_devam_etiket")}</color>") +
-                           (o.cikis.Value ? $"  <color=#f66>{Dil.T("oy_cikis_etiket")}</color>" : "");
-
-            yazi += $"{OyuncuAdi(o)}   {cubuk}  <b>{Dil.Yuzde(yuzde)}</b>  <color=#889>{Dil.T("karo", n)}</color>{oylar}\n";
-            if (o.IsOwner) ben = o;
-        }
-        yazi += $"<color=#667>{Dil.T("bos_alan", Dil.Yuzde(Mathf.Max(0, bos) * 100 / toplam))}</color>\n\n";
-
-        int devamOy = OySayisi(o => !o.durdur.Value);
-        int cikisOy = OySayisi(o => o.cikis.Value);
-        yazi += $"<size={alt}>{Dil.T("devam_icin", devamOy, OyuncuSayisi)}</size>\n";
-        yazi += $"<size={alt}>{Dil.T("cikmak_icin", cikisOy, OyuncuSayisi)}</size>\n";
-
-        if (ben != null)
-        {
-            string benimOy = Dil.T(!ben.durdur.Value ? "oy_devam" : ben.cikis.Value ? "oy_cikis" : "oy_yok");
-            yazi += $"\n<size={alt}><color=#aab>{Dil.T("senin_oyun", benimOy)}</color></size>";
-        }
-
-        GUI.Label(new Rect(0, h * 0.08f, w, h * 0.9f), yazi, ortaStil);
-    }
-
-    static System.Collections.Generic.List<OyuncuLobi> SiraliOyuncular()
-    {
-        var liste = OyuncuLobi.Hepsi;
-        liste.Sort((a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId));
-        return liste;
-    }
-
-    static string OyuncuAdi(OyuncuLobi o)
-    {
-        string hex = ColorUtility.ToHtmlStringRGB(Renkler.Al(o.Renk));
-        string sen = o.IsOwner ? $" <color=#ccc>{Dil.T("sen")}</color>" : "";
-        // 2v2'de takım arkadaşları aynı renkte, o yüzden numarayla ayırt edilir
-        string ad = TakimModu ? Dil.T("oyuncu_n", o.Numara) : Renkler.Isim(o.Renk);
-        return $"<color=#{hex}>■  <b>{ad}</b></color>{sen}";
-    }
-
-    static string HazirYazisi(OyuncuLobi o) => o.hazir.Value
-        ? $"<color=#5f5><b>{Dil.T("hazir")}</b></color>"
-        : $"<color=#888>{Dil.T("bekliyor")}</color>";
 }

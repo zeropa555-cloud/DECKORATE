@@ -10,7 +10,8 @@ public static class OyunSesi
 {
     public enum Tur : byte
     {
-        Kart, Altin, Boya, AltinBoya, It, Tut, Firlat, Dusme, AltinSacil, Bip, Basla, Patlama
+        Kart, Altin, Boya, AltinBoya, It, Tut, Firlat, Dusme, AltinSacil, Bip, Basla, Patlama,
+        Atil, Kalkan, KalkanSekme, Sok
     }
 
     static readonly Dictionary<Tur, string> dosyalar = new Dictionary<Tur, string>
@@ -27,6 +28,10 @@ public static class OyunSesi
         { Tur.Bip,        "oyun_bip" },
         { Tur.Basla,      "oyun_basla" },
         { Tur.Patlama,    "oyun_patlama" },
+        { Tur.Atil,       "oyun_atil" },
+        { Tur.Kalkan,     "oyun_kalkan" },
+        { Tur.KalkanSekme,"oyun_kalkan_sekme" },
+        { Tur.Sok,        "oyun_sok" },
     };
 
     static readonly Dictionary<Tur, AudioClip> sesler = new Dictionary<Tur, AudioClip>();

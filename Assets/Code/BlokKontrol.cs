@@ -64,11 +64,11 @@ public class BlokKontrol : MonoBehaviour
         byte tur = ben.el[SeciliEl];
         var parca = BlokParcalari.Al(tur);
         var hucreler = BlokParcalari.Hucreler(tur, Donus, x, z);
-        bool yerUygun = grid.KonabilirMi(hucreler, ben.Renk, parca.hayalet);
+        bool yerUygun = grid.KonabilirMi(hucreler, ben.Renk, parca.ozel);
         bool enerjiYeter = ben.enerji.Value >= parca.maliyet;
         bool gecerli = yerUygun && enerjiYeter;
 
-        OnizlemeGoster(grid, hucreler, ben.Renk, gecerli, parca.hayalet);
+        OnizlemeGoster(grid, hucreler, parca.OzelMi ? BlokParcalari.OzelRenk(parca.ozel) : Renkler.Al(ben.Renk), gecerli);
 
         // ---- Koy ----
         bool uiUstunde = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
@@ -93,7 +93,7 @@ public class BlokKontrol : MonoBehaviour
     }
 
     // Tahtanın üzerinde yüzen yarı saydam görünümlü küpler: parça nereye gelecek
-    void OnizlemeGoster(BoyaGrid grid, List<Vector2Int> hucreler, byte renk, bool gecerli, bool hayalet)
+    void OnizlemeGoster(BoyaGrid grid, List<Vector2Int> hucreler, Color temel, bool gecerli)
     {
         while (onizleme.Count < hucreler.Count)
         {
@@ -106,7 +106,6 @@ public class BlokKontrol : MonoBehaviour
             onizleme.Add(kup.transform);
         }
 
-        Color temel = hayalet ? new Color(0.85f, 0.75f, 1f) : Renkler.Al(renk);
         Color c = gecerli ? Color.Lerp(temel, Color.white, 0.35f) : new Color(0.35f, 0.35f, 0.4f);
         float zipla = 0.35f + Mathf.Sin(Time.time * 6f) * 0.06f;
         float h = grid.HucreBoyutu;

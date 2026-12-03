@@ -28,6 +28,21 @@ public class OyuncuHareket : NetworkBehaviour
     float rakipEtkisiBitis;
     float dogmaZamani = -1f; // > 0 ise düştüm, bu zamanda yeniden doğacağım
 
+    // Atılma (dash): kendi hareketim, haritadan düşürmez
+    [SerializeField] float atilmaHizi = 21f;
+    [SerializeField] float atilmaSuresi = 0.22f;
+    float atilmaBitis;
+    Vector3 atilmaYon;
+    public bool Atiliyor => Time.time < atilmaBitis;
+
+    // OyuncuEtkilesim çağırır (sahibi): baktığım yöne hızla atıl
+    public void Atil()
+    {
+        var f = transform.forward; f.y = 0f;
+        atilmaYon = f.sqrMagnitude > 0.001f ? f.normalized : Vector3.forward;
+        atilmaBitis = Time.time + atilmaSuresi;
+    }
+
     // Görsel animasyonlar (sahibi yapar, NetworkTransform herkese gönderir)
     Vector3 ilkOlcek = Vector3.one;
     float popBitis = -1f;              // yeniden doğunca "pıt" diye büyüme
@@ -113,6 +128,9 @@ public class OyuncuHareket : NetworkBehaviour
         }
         else itme = Vector3.zero;
 
+        // Atılma: kısa ve çok hızlı ileri hareket
+        if (Atiliyor && !havada) p += atilmaYon * atilmaHizi * Time.deltaTime;
+
         // Normal yürüme (sersemken ya da havadayken yürüyemez)
         if (!Sersem && !havada)
         {
@@ -182,6 +200,7 @@ public class OyuncuHareket : NetworkBehaviour
     {
         dogmaZamani = -1f;
         itme = Vector3.zero;
+        atilmaBitis = 0f;
         dikeyHiz = 0f;
         sersemBitis = Time.time + 0.5f;
 
@@ -196,6 +215,10 @@ public class OyuncuHareket : NetworkBehaviour
         else { transform.SetPositionAndRotation(dogma, dik); transform.localScale = Vector3.zero; }
         popBitis = Time.time + POP_SURESI;
     }
+
+    // Sunucu çağırır (parti yeni tur): doğma noktasına ışınlan
+    [Rpc(SendTo.Owner)]
+    public void BaslangicaDonRpc() => YenidenDog();
 
     void PopAnimasyonu()
     {

@@ -183,19 +183,27 @@ public class BlokHUD : MonoBehaviour
 
         Color renk = Renkler.Al(ben.Renk);
         baslikSerit.color = renk * new Color(0.85f, 0.85f, 0.85f, 1f);
-        baslikYazi.text = Dil.BuyukHarf(Renkler.Isim(ben.Renk)) + "  " + Dil.T("sen_etiket")
+        var benimLobi = ben.GetComponent<OyuncuLobi>();
+        string adim = benimLobi != null ? benimLobi.Ad : Renkler.Isim(ben.Renk);
+        if (OyunDurumu.TakimModu) adim += $" <size=70%>({Dil.T(ben.Renk == 1 ? "takim_kirmizi" : "takim_mavi")})</size>";
+        baslikYazi.text = adim + "  " + Dil.T("sen_etiket")
                         + $"<pos=62%><color=#ffe066>{BenimSkorum(ben)}</color>";
 
-        // Enerji
+        // Enerji (BUZ yediysen buz mavisi ve geri sayım)
         float e = ben.enerji.Value;
+        bool donuk = ben.donuk.Value > 0f;
+        Color buz = BlokParcalari.OzelRenk(BlokParcalari.OzelTur.Buz);
         for (int i = 0; i < enerjiDolgu.Length; i++)
         {
             float doluluk = Mathf.Clamp01(e - i);
             enerjiDolgu[i].anchorMax = new Vector2(doluluk, 1);
             // Tam dolu dilimler parlak, dolmakta olan daha açık
-            enerjiDilimleri[i].color = doluluk >= 1f ? EnerjiRengi : Color.Lerp(EnerjiRengi, Color.white, 0.4f);
+            Color temel = donuk ? buz : EnerjiRengi;
+            enerjiDilimleri[i].color = doluluk >= 1f ? temel : Color.Lerp(temel, Color.white, 0.4f);
         }
-        enerjiYazi.text = $"{Mathf.FloorToInt(e)}/{BlokParcalari.MAX_ENERJI}";
+        enerjiYazi.text = donuk
+            ? $"<color=#bff3ff>{Dil.T("dondun", ben.donuk.Value.ToString("0.0"))}</color>"
+            : $"{Mathf.FloorToInt(e)}/{BlokParcalari.MAX_ENERJI}";
 
         // Eldeki kartlar
         if (ben.el.Count >= 4)
@@ -223,14 +231,23 @@ public class BlokHUD : MonoBehaviour
         siradakiYazi.text = Dil.T("blok_siradaki");
 
         RakipleriGuncelle();
-        ipucu.text = Dil.T(OyunDurumu.PuanModu ? "blok_ipucu" : "blok_ipucu_alan");
+        // Seçili kart özelse ne yaptığını yaz, değilse tuş ipuçları
+        string ipucuAnahtar = OyunDurumu.PuanModu ? "blok_ipucu" : "blok_ipucu_alan";
+        bool ozelSecili = false;
+        if (ben.el.Count >= 4)
+        {
+            var sp = BlokParcalari.Al(ben.el[Mathf.Clamp(BlokKontrol.SeciliEl, 0, 2)]);
+            if (sp.OzelMi) { ipucuAnahtar = BlokParcalari.AciklamaAnahtari(sp.ozel); ozelSecili = true; }
+        }
+        ipucu.text = Dil.T(ipucuAnahtar);
+        ipucu.color = ozelSecili ? new Color(1f, 0.9f, 0.5f) : Soluk;
+        ipucu.fontSize = ozelSecili ? 26 : 22;
     }
 
     void KartCiz(KartUI k, byte tur, Color renk, bool buyuk)
     {
         var parca = BlokParcalari.Al(tur);
-        float kare = buyuk ? 24f : 17f;
-        Color c = parca.hayalet ? new Color(0.88f, 0.8f, 1f) : renk;
+        Color c = parca.OzelMi ? BlokParcalari.OzelRenk(parca.ozel) : renk;
 
         int minX = 9, minY = 9, maxX = -9, maxY = -9;
         foreach (var h in parca.hucreler)
@@ -239,6 +256,9 @@ public class BlokHUD : MonoBehaviour
             maxX = Mathf.Max(maxX, h.x); maxY = Mathf.Max(maxY, h.y);
         }
         float ortaX = (minX + maxX) / 2f, ortaY = (minY + maxY) / 2f;
+        // Uzun parçalar (lazer) karta sığsın
+        float kare = Mathf.Min(buyuk ? 24f : 17f, (buyuk ? 130f : 95f) / (maxX - minX + 1));
+        for (int i = 0; i < k.kareler.Length; i++) k.kareler[i].rectTransform.sizeDelta = new Vector2(kare - 2, kare - 2);
 
         for (int i = 0; i < k.kareler.Length; i++)
         {
@@ -248,13 +268,13 @@ public class BlokHUD : MonoBehaviour
             var h = parca.hucreler[i];
             k.kareler[i].rectTransform.anchoredPosition =
                 new Vector2((h.x - ortaX) * kare, (h.y - ortaY) * kare + (buyuk ? 12f : 8f));
-            k.kareler[i].color = parca.hayalet
-                ? new Color(c.r, c.g, c.b, 0.55f + 0.35f * Mathf.Sin(Time.time * 4f + i))
+            k.kareler[i].color = parca.OzelMi
+                ? new Color(c.r, c.g, c.b, 0.55f + 0.35f * Mathf.Sin(Time.time * 4f + i)) // özel kartlar parıldar
                 : c;
         }
 
         k.maliyet.text = parca.maliyet.ToString();
-        k.ad.text = parca.hayalet ? Dil.T("blok_hayalet") : "";
+        k.ad.text = parca.OzelMi ? $"<color=#{ColorUtility.ToHtmlStringRGB(c)}><b>{Dil.T(BlokParcalari.AdAnahtari(parca.ozel))}</b></color>" : "";
     }
 
     void RakipleriGuncelle()
@@ -293,9 +313,13 @@ public class BlokHUD : MonoBehaviour
             if (!dolu) continue;
 
             var r = rakipler[i];
-            s.isim.text = Renkler.Isim(r.Renk);
+            var lobi = r.GetComponent<OyuncuLobi>();
+            bool arkadas = OyunDurumu.TakimModu && ben != null && r.Renk == ben.Renk;
+            s.isim.text = (lobi != null ? lobi.Ad : Renkler.Isim(r.Renk))
+                + (arkadas ? $" <size=16><color=#ffe066>{Dil.T("takim_arkadasi")}</color></size>" : "");
             s.isim.color = Renkler.Al(r.Renk);
             s.dolgu.anchorMax = new Vector2(r.enerji.Value / BlokParcalari.MAX_ENERJI, 1);
+            s.dolguImg.color = r.donuk.Value > 0f ? BlokParcalari.OzelRenk(BlokParcalari.OzelTur.Buz) : EnerjiRengi;
             s.sayi.text = Mathf.FloorToInt(r.enerji.Value).ToString();
         }
     }
@@ -341,7 +365,7 @@ public class BlokHUD : MonoBehaviour
     // Puan modunda puan, alan modunda boyadığın alanın yüzdesi
     static string BenimSkorum(OyuncuKartlar ben)
     {
-        if (OyunDurumu.PuanModu) return Dil.T("puan", ben.puan.Value);
+        if (OyunDurumu.PuanModu) return Dil.T("puan", OyuncuKartlar.RenkPuani(ben.Renk)); // 2v2'de takım puanı
         var grid = BoyaGrid.Instance;
         if (grid == null) return "";
         return Dil.Yuzde(grid.Say(ben.Renk) * 100 / Mathf.Max(1, grid.ToplamKaro));

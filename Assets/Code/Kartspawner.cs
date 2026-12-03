@@ -34,6 +34,20 @@ public class KartSpawner : MonoBehaviour
         kart.GetComponent<Kart>().renk.Value = renk; // Spawn'dan sonra yaz (yoksa Unity uyarı veriyor)
     }
 
+    // Sadece sunucu: arenadaki bütün kartları kaldır (partide yeni tur)
+    public void HepsiniTemizle()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsServer) return;
+        foreach (var k in FindObjectsByType<Kart>(FindObjectsSortMode.None))
+        {
+            var no = k.GetComponent<NetworkObject>();
+            if (no != null && no.IsSpawned) no.Despawn(true);
+        }
+        kartlar.Clear();
+        sayac = 0f;
+    }
+
     void Update()
     {
         var nm = NetworkManager.Singleton;

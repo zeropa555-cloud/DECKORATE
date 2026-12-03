@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,6 +16,23 @@ public class OyuncuLobi : NetworkBehaviour
     public NetworkVariable<bool> durdur = new NetworkVariable<bool>(false); // true = durmasını istiyor
     public NetworkVariable<bool> cikis = new NetworkVariable<bool>(false);  // true = çıkmak istiyor
     public NetworkVariable<byte> takim = new NetworkVariable<byte>(0);      // 1 = Kırmızı, 2 = Mavi (sadece 2v2'de)
+    public NetworkVariable<FixedString32Bytes> isim = new NetworkVariable<FixedString32Bytes>(); // oyuncunun yazdığı isim
+    public NetworkVariable<byte> logo = new NetworkVariable<byte>(0);                             // lobide seçtiği logo
+
+    // Parti modu
+    public NetworkVariable<int> partiPuani = new NetworkVariable<int>(0);  // toplam parti puanı
+    public NetworkVariable<int> sonTurPuani = new NetworkVariable<int>(0); // son turda kazandığı
+    public NetworkVariable<int> sonTurSira = new NetworkVariable<int>(0);  // son turda kaçıncı oldu
+
+    // Ekranda görünen isim: yazdığı isim, boşsa "Oyuncu 2"
+    public string Ad
+    {
+        get
+        {
+            string s = isim.Value.ToString();
+            return string.IsNullOrWhiteSpace(s) ? Dil.T("oyuncu_n", Numara) : s;
+        }
+    }
 
     // Herkes tekte kendi rengi, 2v2'de takımının rengi
     public byte Renk => OyunDurumu.TakimModu
@@ -31,9 +49,70 @@ public class OyuncuLobi : NetworkBehaviour
     {
         Hepsi.Add(this);
         if (IsServer) takim.Value = AzOlanTakim(); // yeni gelen az kişili takıma girer
+        if (IsOwner)
+        {
+            IsimGonderRpc(Profil.Ad);              // menüde yazdığım ismi herkese bildir
+            LogoGonderRpc((byte)Profil.Logo);      // son seçtiğim logo
+        }
     }
 
-    public override void OnNetworkDespawn() => Hepsi.Remove(this);
+    public override void OnNetworkDespawn()
+    {
+        Hepsi.Remove(this);
+        if (etiket != null) Destroy(etiket.gameObject);
+    }
+
+    // Lobideki logo seçim paneli çağırır
+    public void LogoSecIstek(int i)
+    {
+        if (!IsOwner) return;
+        Profil.Logo = i;
+        LogoGonderRpc((byte)Profil.Logo);
+    }
+
+    [Rpc(SendTo.Server)]
+    void LogoGonderRpc(byte i) => logo.Value = (byte)Mathf.Clamp(i, 0, Logolar.SAYI - 1);
+
+    [Rpc(SendTo.Server)]
+    void IsimGonderRpc(string ad) => isim.Value = new FixedString32Bytes(Profil.Temizle(ad));
+
+    // ---------------- Kafanın üstündeki isim etiketi ----------------
+    TMPro.TextMeshPro etiket;
+    Renderer govdeRend;
+
+    void LateUpdate()
+    {
+        if (etiket == null)
+        {
+            var go = new GameObject("IsimEtiketi");
+            go.transform.SetParent(transform, false);
+            etiket = go.AddComponent<TMPro.TextMeshPro>();
+            etiket.fontSize = 4.5f;
+            etiket.fontStyle = TMPro.FontStyles.Bold;
+            etiket.alignment = TMPro.TextAlignmentOptions.Center;
+            etiket.outlineWidth = 0.25f;
+            etiket.outlineColor = new Color32(0, 0, 0, 230);
+            etiket.rectTransform.sizeDelta = new Vector2(8f, 1.2f);
+            etiket.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        }
+
+        // Blok modunda karakterler yok, etiket de yok
+        bool goster = !OyunDurumu.BlokModu && OyunDurumu.Instance != null;
+        if (etiket.gameObject.activeSelf != goster) etiket.gameObject.SetActive(goster);
+        if (!goster) return;
+
+        if (govdeRend == null)
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                if (r.gameObject.name != "IsimEtiketi" && r.gameObject.name != "BenimHalkam") { govdeRend = r; break; }
+
+        float tepe = govdeRend != null ? govdeRend.bounds.max.y : transform.position.y + 1f;
+        etiket.transform.position = new Vector3(transform.position.x, tepe + 0.55f, transform.position.z);
+        var kamera = Camera.main;
+        if (kamera != null) etiket.transform.rotation = kamera.transform.rotation;
+
+        etiket.text = IsOwner ? $"{Ad} <size=70%><color=#ffe066>{Dil.T("sen_etiket")}</color></size>" : Ad;
+        etiket.color = Color.Lerp(Renkler.Al(Renk), Color.white, 0.35f);
+    }
 
     public static bool AyniTakim(OyuncuLobi a, OyuncuLobi b) =>
         OyunDurumu.TakimModu && a != null && b != null && a.takim.Value == b.takim.Value;
@@ -63,7 +142,7 @@ public class OyuncuLobi : NetworkBehaviour
         {
             uygulananRenk = r;
             var govde = GetComponentInChildren<Renderer>();
-            if (govde != null) govde.material.color = Renkler.Al(r);
+            if (govde != null && govde.GetComponent<TMPro.TextMeshPro>() == null) govde.material.color = Renkler.Al(r);
         }
 
         if (!IsOwner || OyunDurumu.Instance == null) return;
@@ -82,7 +161,9 @@ public class OyuncuLobi : NetworkBehaviour
         }
         else if (OyunDurumu.Bitti)
         {
-            if (k.escapeKey.wasPressedThisFrame) OyunYonetici.Instance?.MenuyeDon(); // maç bitti, çıkmak serbest
+            // Maç bitti, çıkmak serbest (partide sadece son turdan sonra, tur arasında yanlışlıkla çıkılmasın)
+            if (k.escapeKey.wasPressedThisFrame && (!OyunDurumu.Parti || OyunDurumu.PartiSonTur))
+                OyunYonetici.Instance?.MenuyeDon();
         }
         else if (OyunDurumu.Oynaniyor || OyunDurumu.Durdu)
         {
@@ -98,7 +179,8 @@ public class OyuncuLobi : NetworkBehaviour
     [Rpc(SendTo.Server)]
     void HazirDegistirRpc()
     {
-        if (OyunDurumu.Beklemede || OyunDurumu.GeriSayimda)
+        // Partide 2. turdan itibaren geri sayım kendiliğinden, hazır iptal edilemez
+        if (OyunDurumu.Beklemede || (OyunDurumu.GeriSayimda && !OyunDurumu.PartiDevamEdiyor))
             hazir.Value = !hazir.Value;
     }
 

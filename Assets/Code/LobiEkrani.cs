@@ -29,7 +29,10 @@ public class LobiEkrani : MonoBehaviour
     class Slot
     {
         public RectTransform rt;
-        public Image arka, serit, ikon;
+        public Image arka, serit, ikon, logo;
+        public Button logoBtn;
+        public GameObject degistirGo;
+        public TMP_Text degistirYazi;
         public Outline cerceve;
         public TMP_Text isim, durum, sen;
         public Image durumArka;
@@ -38,8 +41,14 @@ public class LobiEkrani : MonoBehaviour
     }
     readonly Slot[] slotlar = new Slot[4];
 
+    // Logo seçim paneli
+    GameObject logoPanel;
+    readonly List<(Image arka, Outline cerceve)> logoSecenekleri = new List<(Image, Outline)>();
+    TMP_Text logoBaslik, logoTamamYazi;
+
     // Geri sayım
     TMP_Text buyukYazi;
+    TMP_Text turYazi; // partide geri sayımın üstünde: "TUR 2/4 • BLOK PUAN"
     int sonKalan = -1;
     float buyukPunch, baslaBitis;
     OyunAsamasi sonAsama = OyunAsamasi.Bekleme;
@@ -101,6 +110,13 @@ public class LobiEkrani : MonoBehaviour
         buyukYazi.outlineWidth = 0.18f;
         buyukYazi.outlineColor = new Color32(0, 0, 0, 200);
         buyukYazi.transform.SetAsLastSibling();
+
+        LogoPaneliKur();
+
+        turYazi = Yazi(transform, "", 56, new Color(1f, 0.85f, 0.3f), new Vector2(0, 250), new Vector2(1600, 90), true);
+        turYazi.outlineWidth = 0.2f;
+        turYazi.outlineColor = new Color32(0, 0, 0, 220);
+        turYazi.transform.SetAsLastSibling();
     }
 
     Slot SlotKur(int i)
@@ -123,7 +139,29 @@ public class LobiEkrani : MonoBehaviour
         ikonCerceve.effectColor = new Color(1, 1, 1, 0.85f);
         ikonCerceve.effectDistance = new Vector2(3, -3);
 
-        s.isim = Yazi(s.rt, "", 30, Color.white, new Vector2(0, -50), new Vector2(240, 44), true);
+        // Oyuncunun logosu (renkli kutunun üstünde). Kendi kartında tıklayınca seçim paneli açılır.
+        s.logo = Kutu("Logo", s.ikon.transform, Color.white);
+        Doldur(s.logo.rectTransform);
+        s.logo.rectTransform.offsetMin = new Vector2(5, 5);
+        s.logo.rectTransform.offsetMax = new Vector2(-5, -5);
+        s.logo.preserveAspect = true;
+        s.ikon.raycastTarget = true;
+        s.logoBtn = s.ikon.gameObject.AddComponent<Button>();
+        s.logoBtn.targetGraphic = s.ikon;
+        s.logoBtn.transition = Selectable.Transition.None;
+        s.logoBtn.onClick.AddListener(LogoPaneliniAc);
+
+        // "DEĞİŞTİR" etiketi (sadece kendi kartında)
+        var degistir = Kutu("Degistir", s.rt, new Color(1f, 0.82f, 0.25f));
+        Yerlestir(degistir.rectTransform, new Vector2(0, -8), new Vector2(110, 24));
+        var dy = Yazi(degistir.transform, "", 15, new Color(0.1f, 0.1f, 0.2f), Vector2.zero, new Vector2(110, 24), true);
+        s.degistirYazi = dy;
+        s.degistirGo = degistir.gameObject;
+
+        s.isim = Yazi(s.rt, "", 30, Color.white, new Vector2(0, -50), new Vector2(236, 44), true);
+        s.isim.enableAutoSizing = true;   // uzun isimler karta sığsın
+        s.isim.fontSizeMin = 16;
+        s.isim.fontSizeMax = 30;
 
         s.durumArka = Kutu("Durum", s.rt, Gri);
         Yerlestir(s.durumArka.rectTransform, new Vector2(0, -105), new Vector2(190, 42));
@@ -151,6 +189,7 @@ public class LobiEkrani : MonoBehaviour
         BilgileriGuncelle();
         SlotlariGuncelle();
         ButonlariGuncelle();
+        LogoPaneliniGuncelle();
     }
 
     void BilgileriGuncelle()
@@ -158,7 +197,8 @@ public class LobiEkrani : MonoBehaviour
         bool takim = OyunDurumu.TakimModu;
         odaAdi.text = BaglantiMenusu.OdaAdi ?? "";
         modYazi.text = Dil.T(OyunDurumu.ModAnahtari);
-        modCip.color = takim ? Mor
+        modCip.color = OyunDurumu.Parti ? new Color(0.85f, 0.62f, 0.10f)
+                     : takim ? Mor
                      : OyunDurumu.BlokModu ? new Color(0.85f, 0.45f, 0.15f)
                      : new Color(0.15f, 0.55f, 0.62f);
 
@@ -244,6 +284,7 @@ public class LobiEkrani : MonoBehaviour
                 s.cerceve.effectColor = new Color(1, 1, 1, 0.08f);
                 s.serit.color = new Color(1, 1, 1, 0.08f);
                 s.ikon.gameObject.SetActive(false);
+                s.degistirGo.SetActive(false);
                 s.durumArka.gameObject.SetActive(false);
                 s.isim.text = Dil.T("bos_yer");
                 s.isim.color = new Color(1, 1, 1, 0.3f);
@@ -257,11 +298,18 @@ public class LobiEkrani : MonoBehaviour
             s.ikon.gameObject.SetActive(true);
             s.ikon.color = renk;
             s.ikon.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Sin(Time.time * 2f + i) * 6f);
+            s.logo.sprite = Logolar.Al(o.logo.Value);
+            s.logo.enabled = s.logo.sprite != null;
+            s.logoBtn.interactable = o.IsOwner;
+            s.ikon.raycastTarget = o.IsOwner;
+            s.degistirGo.SetActive(o.IsOwner);
+            s.degistirYazi.text = Dil.T("logo_degistir");
+            if (o.IsOwner) s.degistirGo.transform.localScale = Vector3.one * (1f + Mathf.Sin(Time.time * 4f) * 0.06f);
             s.cerceve.effectColor = hazir ? new Color(0.4f, 1f, 0.55f, 0.95f)
                                   : o.IsOwner ? new Color(1f, 0.9f, 0.4f, 0.8f)
                                   : new Color(1, 1, 1, 0.12f);
 
-            s.isim.text = takim ? Dil.T("oyuncu_n", o.Numara) : Renkler.Isim(o.Renk);
+            s.isim.text = o.Ad;
             s.isim.color = renk;
             s.sen.text = o.IsOwner ? Dil.T("sen_etiket") : "";
 
@@ -311,6 +359,11 @@ public class LobiEkrani : MonoBehaviour
         }
         sonAsama = asama;
 
+        // Partide hangi tur başlıyor
+        turYazi.text = OyunDurumu.Parti && asama == OyunAsamasi.GeriSayim
+            ? Dil.T("tur_kisa", OyunDurumu.PartiTurNo, OyunDurumu.PartiTurSayisi) + "  •  " + Dil.T(OyunDurumu.ModAnahtari)
+            : "";
+
         if (asama == OyunAsamasi.GeriSayim)
         {
             if (d.kalan.Value != sonKalan) { sonKalan = d.kalan.Value; buyukPunch = 1f; }
@@ -335,6 +388,99 @@ public class LobiEkrani : MonoBehaviour
         var c = buyukYazi.color;
         c.a = Mathf.Clamp01(1.2f - buyukPunch * 0.6f);
         buyukYazi.color = c;
+    }
+
+    // ------------------------------------------------------------------ logo seçimi
+    void LogoPaneliKur()
+    {
+        var kok = Kutu("LogoPaneli", katman, new Color(0.02f, 0.03f, 0.08f, 0.85f));
+        Doldur(kok.rectTransform);
+        kok.raycastTarget = true; // dışına tıklayınca kapansın
+        var disBtn = kok.gameObject.AddComponent<Button>();
+        disBtn.transition = Selectable.Transition.None;
+        disBtn.onClick.AddListener(LogoPaneliniKapat);
+        logoPanel = kok.gameObject;
+
+        var kutu = Kutu("Kutu", kok.transform, KartRengi);
+        kutu.raycastTarget = true; // kutunun içine tıklamak paneli kapatmasın
+        Yerlestir(kutu.rectTransform, Vector2.zero, new Vector2(820, 540));
+        var kc = kutu.gameObject.AddComponent<Outline>();
+        kc.effectColor = new Color(1, 1, 1, 0.18f);
+        kc.effectDistance = new Vector2(4, -4);
+
+        logoBaslik = Yazi(kutu.transform, "", 46, Color.white, new Vector2(0, 215), new Vector2(760, 64), true);
+
+        float[] xs = { -255f, -85f, 85f, 255f };
+        for (int i = 0; i < Logolar.SAYI; i++)
+        {
+            int no = i;
+            var arka = Kutu("Secenek" + i, kutu.transform, new Color(0.20f, 0.24f, 0.42f));
+            arka.raycastTarget = true;
+            Yerlestir(arka.rectTransform, new Vector2(xs[i % 4], i < 4 ? 85f : -85f), new Vector2(150, 150));
+            var cer = arka.gameObject.AddComponent<Outline>();
+            cer.effectDistance = new Vector2(5, -5);
+            var btn = arka.gameObject.AddComponent<Button>();
+            btn.targetGraphic = arka;
+            arka.gameObject.AddComponent<ButonEfekt>();
+            btn.onClick.AddListener(() => LogoSec(no));
+
+            var resim = Kutu("Resim", arka.transform, Color.white);
+            Doldur(resim.rectTransform);
+            resim.rectTransform.offsetMin = new Vector2(12, 12);
+            resim.rectTransform.offsetMax = new Vector2(-12, -12);
+            resim.sprite = Logolar.Al(i);
+            resim.preserveAspect = true;
+            resim.enabled = resim.sprite != null;
+            logoSecenekleri.Add((arka, cer));
+        }
+
+        var tamam = Buton(kutu.transform, new Vector2(0, -222), new Vector2(260, 64), Yesil, out logoTamamYazi, 28);
+        tamam.onClick.AddListener(LogoPaneliniKapat);
+
+        logoPanel.SetActive(false);
+    }
+
+    void LogoPaneliniAc()
+    {
+        if (!OyunDurumu.Beklemede || BenimLobim() == null) return;
+        ArayuzSesi.Cal(ArayuzSesi.Tur.Ac);
+        logoPanel.SetActive(true);
+        logoPanel.transform.localScale = Vector3.one * 0.9f;
+    }
+
+    void LogoPaneliniKapat()
+    {
+        if (!logoPanel.activeSelf) return;
+        ArayuzSesi.Cal(ArayuzSesi.Tur.Kapa);
+        logoPanel.SetActive(false);
+    }
+
+    void LogoSec(int i)
+    {
+        BenimLobim()?.LogoSecIstek(i);
+        logoPanel.SetActive(false);
+    }
+
+    void LogoPaneliniGuncelle()
+    {
+        if (logoPanel == null || !logoPanel.activeSelf) return;
+        if (!OyunDurumu.Beklemede) { logoPanel.SetActive(false); return; }
+
+        logoPanel.transform.localScale = Vector3.Lerp(logoPanel.transform.localScale, Vector3.one,
+                                                      1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+        logoBaslik.text = Dil.T("logo_sec");
+        logoTamamYazi.text = Dil.T("logo_tamam");
+
+        var ben = BenimLobim();
+        int secili = ben != null ? ben.logo.Value : -1;
+        Color renk = ben != null ? Renkler.Al(ben.Renk) : Color.white;
+        for (int i = 0; i < logoSecenekleri.Count; i++)
+        {
+            var (arka, cer) = logoSecenekleri[i];
+            bool s = i == secili;
+            arka.color = s ? renk : new Color(0.20f, 0.24f, 0.42f);
+            cer.effectColor = s ? new Color(1f, 0.9f, 0.4f, 1f) : new Color(1, 1, 1, 0.08f);
+        }
     }
 
     void Kopyala()

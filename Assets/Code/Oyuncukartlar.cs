@@ -14,6 +14,7 @@ public class OyuncuKartlar : NetworkBehaviour
     public NetworkVariable<float> enerji = new NetworkVariable<float>(5f);
     public NetworkList<byte> el;                 // 0,1,2 = eldeki kartlar, 3 = sıradaki
     public NetworkVariable<int> puan = new NetworkVariable<int>(0); // patlatılan sıralardan gelen puan
+    public NetworkVariable<float> donuk = new NetworkVariable<float>(0f); // >0: BUZ yedin, enerji dolmuyor
     [SerializeField] float enerjiDolmaSuresi = 1.4f; // 1 enerji kaç saniyede dolar
 
     OyuncuLobi lobi;
@@ -46,7 +47,9 @@ public class OyuncuKartlar : NetworkBehaviour
     void Update()
     {
         // Blok modunda enerji zamanla dolar (sunucu)
-        if (IsServer && OyunDurumu.BlokModu && OyunDurumu.Oynaniyor && enerji.Value < BlokParcalari.MAX_ENERJI)
+        if (IsServer && donuk.Value > 0f && OyunDurumu.Oynaniyor)
+            donuk.Value = Mathf.Max(0f, donuk.Value - Time.deltaTime);
+        if (IsServer && OyunDurumu.BlokModu && OyunDurumu.Oynaniyor && donuk.Value <= 0f && enerji.Value < BlokParcalari.MAX_ENERJI)
             enerji.Value = Mathf.Min(BlokParcalari.MAX_ENERJI, enerji.Value + Time.deltaTime / enerjiDolmaSuresi);
 
         if (!IsOwner || OyunDurumu.BlokModu) return; // blok modunun girdisi BlokKontrol'de
@@ -80,17 +83,32 @@ public class OyuncuKartlar : NetworkBehaviour
         }
     }
 
+    // SADECE SUNUCU: yeni tur için her şeyi sıfırla (parti)
+    public void SunucuSifirla()
+    {
+        normalKart.Value = 0;
+        altinKart.Value = 0;
+        enerji.Value = 5f;
+        puan.Value = 0;
+        donuk.Value = 0f;
+        for (int i = 0; i < 4; i++)
+        {
+            if (i < el.Count) el[i] = BlokParcalari.Rastgele();
+            else el.Add(BlokParcalari.Rastgele());
+        }
+    }
+
     // ------------------------------------------------------------------ Blok Savaşı
     public const int KOMBO_PUANI = 50; // aynı hamlede 2+ sıra patlatana ekstra (fazladan her sıra için)
 
-    // SADECE SUNUCU: bu renkteki oyuncu(lar)a puan ver
+    // SADECE SUNUCU: bu renge puan ver (2v2'de takımdan bir kişiye yazılır, takım puanı toplamdır)
     public static void RengePuanVer(byte renk, int miktar)
     {
         foreach (var o in OyuncuLobi.Hepsi)
         {
             if (o.Renk != renk) continue;
             var k = o.GetComponent<OyuncuKartlar>();
-            if (k != null) k.puan.Value += miktar;
+            if (k != null) { k.puan.Value += miktar; return; }
         }
     }
 
@@ -120,21 +138,38 @@ public class OyuncuKartlar : NetworkBehaviour
         if (enerji.Value < parca.maliyet) return;
 
         var hucreler = BlokParcalari.Hucreler(tur, donus, x, z);
-        if (!grid.KonabilirMi(hucreler, Renk, parca.hayalet)) return;
+        if (!grid.KonabilirMi(hucreler, Renk, parca.ozel)) return;
 
-        grid.ParcaBoya(hucreler, Renk, parca.hayalet);
+        grid.ParcaUygula(hucreler, Renk, parca.ozel);
         enerji.Value -= parca.maliyet;
 
+        // BUZ: rakiplerin (takım arkadaşın değil) enerjisi bir süre dolmaz
+        if (parca.ozel == BlokParcalari.OzelTur.Buz)
+        {
+            foreach (var o in OyuncuLobi.Hepsi)
+            {
+                if (o.Renk == Renk) continue;
+                var k = o.GetComponent<OyuncuKartlar>();
+                if (k != null) k.donuk.Value = BlokParcalari.BUZ_SURESI;
+            }
+        }
+
         // Parçanın dokunduğu sıralar doldu mu? Dolanlar patlar, sırada en çok rengi olan puan alır
-        var satirlar = new System.Collections.Generic.HashSet<int>();
-        foreach (var h in hucreler) satirlar.Add(h.y);
-        int patlayan = OyunDurumu.PuanModu ? grid.DoluSatirlariPatlat(satirlar) : 0; // alan modunda patlama yok
+        int patlayan = 0;
+        if (OyunDurumu.PuanModu && parca.ozel != BlokParcalari.OzelTur.Bomba && parca.ozel != BlokParcalari.OzelTur.Buz)
+        {
+            var satirlar = new System.Collections.Generic.HashSet<int>();
+            foreach (var h in hucreler) satirlar.Add(h.y);
+            patlayan = grid.DoluSatirlariPatlat(satirlar, Renk); // patlatan 100, diğerleri 75/50/25
+        }
         if (patlayan >= 2) puan.Value += KOMBO_PUANI * (patlayan - 1); // kombo: hamleyi yapana ekstra
 
         // Kullanılan kartın yerine sıradaki gelir, sıraya yeni kart girer
         el[elSirasi] = el[3];
         el[3] = BlokParcalari.Rastgele();
 
-        OyunDurumu.HerkeseCal(parca.hayalet ? OyunSesi.Tur.AltinBoya : OyunSesi.Tur.Boya, grid.HucreDunya(x, z));
+        // Bomba / Buz / Lazer kendi sesini efektte çalıyor
+        if (parca.ozel == BlokParcalari.OzelTur.Yok || parca.ozel == BlokParcalari.OzelTur.Hayalet)
+            OyunDurumu.HerkeseCal(parca.hayalet ? OyunSesi.Tur.AltinBoya : OyunSesi.Tur.Boya, grid.HucreDunya(x, z));
     }
 }
